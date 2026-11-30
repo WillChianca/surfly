@@ -47,6 +47,15 @@ struct ExploreBeachesView: View {
         return ([selection.selected].compactMap { $0 } + discovery.results + selection.favourites + selection.recent + SurfBeach.catalogue)
             .filter { seen.insert($0.id).inserted }
     }
+    
+    private func beachMarker(for beach: SurfBeach) -> some MapContent {
+        return MapKit.Marker(
+            markerTitle(for: beach),
+            coordinate: beach.coordinate
+        )
+        .tint(pinColor(beach))
+        .tag(beach.id)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -72,52 +81,9 @@ struct ExploreBeachesView: View {
                 }
                 if location.isApproximate { Text("Approximate location · distances are approximate").font(.caption2).foregroundStyle(SurflyTheme.mutedText) }
             }.padding(18)
-            Map(position: $position) {
-                UserAnnotation()
-                ForEach(pins) { beach in
-                    Annotation(beach.name, coordinate: beach.coordinate, anchor: .bottom) {
-                        Button { selection.select(beach) } label: {
-                            HStack(spacing: 8) {
-                                VStack(spacing: 3) {
-                                    Image(systemName: "water.waves")
-                                    Text(forecasts.score(for: beach).map(String.init) ?? "—").font(.headline)
-                                }
-                                Text(beach.name).font(.caption.weight(.semibold)).lineLimit(2).frame(maxWidth: 112)
-                            }
-                            .foregroundStyle(selection.selected?.id == beach.id ? .white : SurflyTheme.darkSlate)
-                            .padding(10)
-                            .background(selection.selected?.id == beach.id ? SurflyTheme.forecastTeal : .white,
-                                        in: RoundedRectangle(cornerRadius: 15))
-                            .overlay(alignment: .bottom) {
-                                Capsule().fill(pinColor(beach)).frame(height: 3).padding(.horizontal, 12)
-                            }
-                            .shadow(color: .black.opacity(0.12), radius: 5, y: 3)
-                        }.buttonStyle(.plain).accessibilityLabel("\(beach.name), \(forecasts.score(for: beach).map { "index \($0)" } ?? "forecast not loaded")")
-                    }
-                }
-            }
-            .mapStyle(.standard(elevation: .flat, pointsOfInterest: .including([.beach])))
-            .mapControls { MapCompass(); MapScaleView() }
-            .onMapCameraChange(frequency: .onEnd) { context in visibleRegion = context.region }
-            .overlay { Image(systemName: "plus").font(.title3).foregroundStyle(SurflyTheme.darkSlate).allowsHitTesting(false) }
-            .overlay(alignment: .top) {
-                HStack {
-                    Button {
-                        Task { await discovery.find("beaches", region: visibleRegion) }
-                    } label: {
-                        Label(discovery.isSearching ? "Searching…" : "Search this area", systemImage: "magnifyingglass")
-                            .font(.caption.weight(.semibold)).padding(12).background(.regularMaterial, in: Capsule())
-                    }.disabled(discovery.isSearching || visibleRegion == nil)
-                    Button {
-                        pendingPoint = visibleRegion?.center
-                        pinName = ""
-                        showPinName = pendingPoint != nil
-                    } label: {
-                        Label("Use centre", systemImage: "mappin.and.ellipse").font(.caption.weight(.semibold))
-                            .padding(12).background(.regularMaterial, in: Capsule())
-                    }.disabled(visibleRegion == nil)
-                }.padding(10)
-            }
+
+            beachMap
+
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(alignment: .leading, spacing: 8) {
                     if let error = discovery.error { Text(error).font(.caption).foregroundStyle(SurflyTheme.mutedText) }
@@ -162,6 +128,45 @@ struct ExploreBeachesView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, let beach = selection.selected { Task { await forecasts.load(beach) } }
         }
+    }
+
+    private var beachMap: some View {
+        Map(position: $position) {
+            UserAnnotation()
+
+            ForEach(pins) { beach in
+                return beachMarker(for: beach)
+            }
+        }
+        .mapStyle(.standard(elevation: .flat, pointsOfInterest: .including([.beach])))
+        .mapControls { MapCompass(); MapScaleView() }
+        .onMapCameraChange(frequency: .onEnd) { context in visibleRegion = context.region }
+        .overlay { Image(systemName: "plus").font(.title3).foregroundStyle(SurflyTheme.darkSlate).allowsHitTesting(false) }
+        .overlay(alignment: .top) {
+            HStack {
+                Button {
+                    Task { await discovery.find("beaches", region: visibleRegion) }
+                } label: {
+                    Label(discovery.isSearching ? "Searching…" : "Search this area", systemImage: "magnifyingglass")
+                        .font(.caption.weight(.semibold)).padding(12).background(.regularMaterial, in: Capsule())
+                }.disabled(discovery.isSearching || visibleRegion == nil)
+                Button {
+                    pendingPoint = visibleRegion?.center
+                    pinName = ""
+                    showPinName = pendingPoint != nil
+                } label: {
+                    Label("Use centre", systemImage: "mappin.and.ellipse").font(.caption.weight(.semibold))
+                        .padding(12).background(.regularMaterial, in: Capsule())
+                }.disabled(visibleRegion == nil)
+            }.padding(10)
+        }
+    }
+
+    private func markerTitle(for beach: SurfBeach) -> String {
+        if let score = forecasts.score(for: beach) {
+            return "\(beach.name) (\(score))"
+        }
+        return beach.name
     }
 
     private func centre(on beach: SurfBeach) {

@@ -1,7 +1,7 @@
 import Foundation
 import EventKit
 import Combine
-import CoreLocation
+internal import CoreLocation
 
 enum LessonCalendarError: LocalizedError {
     case denied, noCalendar, fullAccessNeeded, missingEvent

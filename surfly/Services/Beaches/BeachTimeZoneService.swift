@@ -1,5 +1,5 @@
 import Foundation
-import CoreLocation
+internal import CoreLocation
 
 enum BeachTimeZoneError: LocalizedError {
     case unavailable

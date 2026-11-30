@@ -1,6 +1,6 @@
 import SwiftUI
 import EventKit
-import CoreLocation
+internal import CoreLocation
 import SwiftData
 
 struct LessonScheduleView: View {

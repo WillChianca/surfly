@@ -1,5 +1,5 @@
 import SwiftUI
-import CoreLocation
+internal import CoreLocation
 import SwiftData
 
 struct ForecastHomeView: View {

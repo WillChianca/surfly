@@ -1,6 +1,6 @@
 import SwiftUI
 import PhotosUI
-import CoreLocation
+internal import CoreLocation
 import EventKit
 
 struct ProfileAvatar: View {
