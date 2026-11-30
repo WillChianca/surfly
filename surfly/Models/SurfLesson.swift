@@ -85,9 +85,16 @@ struct ProgressSummary {
         let completed = lessons.filter { $0.ownerID == ownerID && $0.isCompleted && ($0.actualStart ?? .distantFuture) <= now }
         totalClasses = completed.count
         waterMinutes = completed.reduce(0) { $0 + ($1.waterMinutes ?? 0) }
-        let counts = Dictionary(grouping: completed, by: \.beachID)
-            .map { (name: $0.value.first?.beachName ?? "", count: $0.value.count) }
-            .sorted { $0.count == $1.count ? $0.name < $1.name : $0.count > $1.count }
+        let lessonsByBeach: [String: [SurfLesson]] = Dictionary(grouping: completed, by: \.beachID)
+        let beachCounts: [(name: String, count: Int)] = lessonsByBeach.values.map { lessons in
+            (name: lessons.first?.beachName ?? "", count: lessons.count)
+        }
+        let counts = beachCounts.sorted { lhs, rhs in
+            if lhs.count == rhs.count {
+                return lhs.name < rhs.name
+            }
+            return lhs.count > rhs.count
+        }
         mostVisited = counts.first?.name
         mostVisitedCount = counts.first?.count ?? 0
         var weekCalendar = calendar
