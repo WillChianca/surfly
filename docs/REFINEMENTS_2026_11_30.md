@@ -61,7 +61,7 @@ Aulas antigas e importadas são verificadas ao abrir Schedule. O fuso do evento 
 - `firestore.rules` publicado após autorização do utilizador: cada conta pode ler/escrever exclusivamente o seu próprio perfil. Publicação confirmada pelo console.
 - Firebase AI Logic com Gemini Developer API ativado, após autorização explícita da ativação e aceitação dos termos. Configuração concluída no console, com App Check básico aplicado automaticamente à IA. Sem ativar faturação nem monitoramento opcional. A chave Gemini fica gerida pelo serviço, não é copiada para a app.
 - A isenção de índice de `users.photoJPEG` foi guardada: crescente, decrescente e matrizes desativados para esse campo.
-- **Pendente:** token App Check da instalação do simulador. O console confirmou que ainda não há tokens de depuração registados. O pedido Gemini só pode ser validado de ponta a ponta após registar um token real e executar a app no Xcode.
+- **Simulador:** token real fornecido pelo utilizador registado no Firebase com o nome `Surfly simulador VM - 2026-11-30`; registo confirmado na lista de tokens. O valor não está guardado neste documento nem no código. Falta reiniciar a app no Xcode e confirmar um pedido Gemini de ponta a ponta nessa instalação.
 - **iPhone Release futuro:** registar o Apple Team ID/provedor correspondente à assinatura. A seleção dos fornecedores e o entitlement estão preparados no projeto, mas não substituem esse registo.
 
 ## Inventário de ficheiros
