@@ -140,7 +140,7 @@ struct MyScheduleView: View {
                 lesson.applyVerifiedTimeZone(zone)
                 try context.save()
             } catch {
-                if !Task.isCancelled { error = "Some beach timezones could not be verified. Open Schedule again when connected." }
+                if !Task.isCancelled { self.error = "Some beach timezones could not be verified. Open Schedule again when connected." }
             }
         }
     }
