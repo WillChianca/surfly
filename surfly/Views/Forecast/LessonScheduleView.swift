@@ -23,7 +23,10 @@ struct LessonScheduleView: View {
     @State private var isSaving = false
     @State private var error: String?
     @State private var savedLesson: SurfLesson?
-    private var timeZone: TimeZone { forecast?.timeZone ?? beach.timeZone }
+    @State private var verifiedZone: TimeZone?
+    @State private var resolvingZone = true
+    @State private var zoneError: String?
+    private var timeZone: TimeZone { verifiedZone ?? forecast?.timeZone ?? beach.timeZone }
 
     init(beach: SurfBeach, day: Date, advice: SurfAdvice?, forecast: BeachForecast?, onSaved: @escaping () -> Void) {
         self.beach = beach
@@ -51,8 +54,13 @@ struct LessonScheduleView: View {
                         DatePicker("Starts", selection: $start, displayedComponents: .hourAndMinute)
                         Divider().padding(.vertical, 10)
                         DatePicker("Ends", selection: $end, in: start..., displayedComponents: [.date, .hourAndMinute])
-                    }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 16))
-                    Text("Times in \(timeZone.identifier)").font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 16)).disabled(resolvingZone || verifiedZone == nil)
+                    if resolvingZone { ProgressView("Checking the beach's local time…") }
+                    else if verifiedZone != nil { Text(BeachTimeZoneService.label(timeZone, at: start)).font(.caption).foregroundStyle(SurflyTheme.mutedText) }
+                    if let zoneError {
+                        Text(zoneError).font(.caption).foregroundStyle(SurflyTheme.accentCoralText)
+                        Button("Retry local time") { Task { await resolveTimeZone() } }
+                    }
                     VStack(alignment: .leading, spacing: 14) {
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
@@ -98,7 +106,7 @@ struct LessonScheduleView: View {
                         Task { await save() }
                     } label: {
                         if isSaving { ProgressView().tint(.white) } else { Text("Save lesson") }
-                    }.buttonStyle(ForecastPrimaryButton()).disabled(isSaving || end <= start)
+                    }.buttonStyle(ForecastPrimaryButton()).disabled(isSaving || end <= start || verifiedZone == nil || resolvingZone)
                 }.padding(20).frame(maxWidth: 620).frame(maxWidth: .infinity)
             }
             .background(SurflyTheme.background)
@@ -109,10 +117,11 @@ struct LessonScheduleView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(isSaving) }
                 ToolbarItem(placement: .topBarTrailing) { Image(systemName: "calendar.badge.plus") }
             }
-            .onChange(of: start) { old, new in
-                end = new.addingTimeInterval(max(3600, end.timeIntervalSince(old)))
+            .onChange(of: start) { _, new in
+                if end <= new { end = new.addingTimeInterval(7200) }
             }
             .task(id: beach.id) {
+                await resolveTimeZone()
                 if let forecast, Date().timeIntervalSince(forecast.fetchedAt) < 900 { return }
                 do {
                     let value = try await OpenMeteoService().forecast(for: beach)
@@ -131,6 +140,7 @@ struct LessonScheduleView: View {
 
     @MainActor private func save() async {
         guard !isSaving, let owner = auth.userID else { error = "Sign in to save a lesson."; return }
+        guard verifiedZone != nil else { error = BeachTimeZoneError.unavailable.localizedDescription; return }
         guard start > Date(), end > start else { error = "Choose a future start and a later end time."; return }
         isSaving = true
         error = nil
@@ -157,6 +167,29 @@ struct LessonScheduleView: View {
         catch { self.error = "The lesson was saved, but the calendar link could not be stored. Check Apple Calendar before retrying."; return }
         dismiss()
         onSaved()
+    }
+
+    private func resolveTimeZone() async {
+        resolvingZone = true
+        zoneError = nil
+        defer { resolvingZone = false }
+        do {
+            let zone = try await BeachTimeZoneService.shared.resolve(beach)
+            try Task.checkCancellation()
+            // Before the form becomes editable, keep the proposed wall-clock time for a new local lesson.
+            if verifiedZone == nil, forecast == nil, advice?.window == nil {
+                let oldCalendar = ForecastClock.calendar(in: timeZone)
+                let components = oldCalendar.dateComponents([.year, .month, .day, .hour, .minute], from: start)
+                let duration = end.timeIntervalSince(start)
+                if let localStart = ForecastClock.calendar(in: zone).date(from: components) {
+                    start = max(localStart, Date().addingTimeInterval(3600))
+                    end = start.addingTimeInterval(duration)
+                }
+            }
+            verifiedZone = zone
+        } catch {
+            if !Task.isCancelled { zoneError = BeachTimeZoneError.unavailable.localizedDescription }
+        }
     }
 }
 

@@ -12,7 +12,9 @@ struct SurfBeach: Identifiable, Hashable, Codable {
     var timeZoneIdentifier: String? = nil
     var source: String = "ABAAE beach catalogue"
 
-    var timeZone: TimeZone { timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current }
+    var knownTimeZone: TimeZone? { timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) }
+    // UTC is only a display placeholder. Lesson creation requires a verified beach timezone.
+    var timeZone: TimeZone { knownTimeZone ?? .gmt }
 
     var location: CLLocation { CLLocation(latitude: latitude, longitude: longitude) }
     var coordinate: CLLocationCoordinate2D { location.coordinate }

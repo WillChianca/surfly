@@ -109,7 +109,8 @@ final class OpenMeteoService {
                              longitude: marine.longitude, seawardBearing: nil)
         guard grid.location.distance(from: beach.location) <= 50_000 else { throw ForecastError.inlandLocation }
         var resolvedBeach = beach
-        resolvedBeach.timeZoneIdentifier = weather.timezone ?? beach.timeZone.identifier
+        guard let zoneID = weather.timezone, TimeZone(identifier: zoneID) != nil else { throw ForecastError.invalidResponse }
+        resolvedBeach.timeZoneIdentifier = zoneID
         return BeachForecast(beach: resolvedBeach, hours: hours,
                              sunsets: (weather.daily?["sunset"] ?? []).compactMap { $0.map { Date(timeIntervalSince1970: $0) } },
                              fetchedAt: fetchedAt, marineLatitude: marine.latitude, marineLongitude: marine.longitude,

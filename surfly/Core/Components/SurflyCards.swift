@@ -32,7 +32,7 @@ struct ProfileButton: View {
     var body: some View {
         Button { showProfile = true } label: {
             Group {
-                if auth.isAuthenticated { Text(auth.userInitials).font(.caption.weight(.semibold)) }
+                if auth.isAuthenticated { ProfileAvatar(data: auth.photoData, initials: auth.userInitials) }
                 else { Image(systemName: "person") }
             }.foregroundStyle(SurflyTheme.forecastTeal).frame(width: 44, height: 44)
                 .background(SurflyTheme.warmSand, in: Circle())

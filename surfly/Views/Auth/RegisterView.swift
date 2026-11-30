@@ -8,6 +8,7 @@ struct RegisterView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var confirmPassword = ""
+    @State private var accountType: AccountType = .surfer
     
     var onRegisterSuccess: (() -> Void)? = nil
     
@@ -27,6 +28,24 @@ struct RegisterView: View {
                 .padding(.top, 12)
                 
                 VStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("COMO VAIS USAR O SURFLY?").font(.caption.weight(.semibold)).foregroundStyle(SurflyTheme.mutedText)
+                        ForEach(AccountType.allCases) { type in
+                            Button { accountType = type } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: type.symbol).font(.title2).frame(width: 34)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(type.title).font(.headline)
+                                        Text(type.detail).font(.caption)
+                                    }
+                                    Spacer()
+                                    Image(systemName: accountType == type ? "checkmark.circle.fill" : "circle")
+                                }.padding(16).foregroundStyle(SurflyTheme.darkSlate)
+                                    .background(accountType == type ? SurflyTheme.softMint : .white, in: RoundedRectangle(cornerRadius: 16))
+                                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(accountType == type ? SurflyTheme.forecastTeal : SurflyTheme.cardBorder))
+                            }.buttonStyle(.plain).accessibilityAddTraits(accountType == type ? .isSelected : [])
+                        }
+                    }
                     inputField(title: "NOME", icon: "person", placeholder: "Wilton Junior", text: $name)
                     inputField(title: "EMAIL", icon: "envelope", placeholder: "teu.email@exemplo.com", text: $email, isEmail: true)
                     secureInputField(title: "PALAVRA-PASSE", placeholder: "Mínimo 6 caracteres", text: $password)
@@ -45,8 +64,7 @@ struct RegisterView: View {
                 
                 Button {
                     Task {
-                        await authVM.register(name: name, email: email, password: password, confirmPassword: confirmPassword)
-                        if authVM.isAuthenticated {
+                        if await authVM.register(name: name, email: email, password: password, confirmPassword: confirmPassword, type: accountType) {
                             onRegisterSuccess?()
                         }
                     }

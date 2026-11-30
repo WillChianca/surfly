@@ -35,6 +35,7 @@ final class LessonCalendarService: ObservableObject {
 
     func export(_ lesson: SurfLesson, ownerID: String) async throws {
         guard lesson.ownerID == ownerID else { throw LessonCalendarError.denied }
+        guard lesson.timeZoneVerifiedAt != nil else { throw BeachTimeZoneError.unavailable }
         refreshAuthorization()
         if authorization != .fullAccess && authorization != .writeOnly {
             guard try await store.requestWriteOnlyAccessToEvents() else { throw LessonCalendarError.denied }
@@ -110,12 +111,13 @@ final class LessonCalendarService: ObservableObject {
                 lesson.beachName = event.structuredLocation?.title ?? "Calendar location"
                 lesson.region = ""
                 lesson.seawardBearing = nil
+                lesson.timeZoneVerifiedAt = nil
                 lesson.gearIDs = []
                 lesson.checkedGearIDs = []
                 lesson.forecastSummary = nil
                 lesson.forecastFetchedAt = nil
             }
-            if let zone = event.timeZone { lesson.timeZoneIdentifier = zone.identifier }
+            // An event may have been created in a traveller's device timezone. Never adopt it as the beach timezone.
             lesson.calendarEventID = event.eventIdentifier
             lesson.calendarSyncMessage = nil
         }

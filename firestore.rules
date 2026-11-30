@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function owner() { return request.auth != null && request.auth.uid == uid; }
+      function validProfile() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['displayName', 'accountType', 'photoJPEG', 'createdAt', 'updatedAt'])
+          && d.keys().hasAll(['displayName', 'accountType', 'photoJPEG', 'updatedAt'])
+          && d.displayName is string && d.displayName.size() > 0 && d.displayName.size() <= 80
+          && (d.accountType == null || d.accountType in ['surfer', 'school'])
+          && (d.photoJPEG == null || (d.photoJPEG is bytes && d.photoJPEG.size() <= 180000))
+          && d.updatedAt == request.time
+          && (!('createdAt' in d) || d.createdAt is timestamp);
+      }
+      allow get: if owner();
+      allow list: if false;
+      allow create, update: if owner() && validProfile();
+      // 'school' is a self-described account type, never an administrative permission.
+    }
+  }
+}

@@ -22,6 +22,12 @@ struct LessonDetailView: View {
             if auth.userID == lesson.ownerID {
                 VStack(alignment: .leading, spacing: 20) {
                     LessonSummaryCard(lesson: lesson)
+                    if let notice = lesson.timeZoneNotice {
+                        SurflyCard(color: SurflyTheme.warmSand) {
+                            Text(notice).font(.subheadline)
+                            Button("I've reviewed the local time") { lesson.timeZoneNotice = nil; persist() }
+                        }
+                    }
                     if lesson.isCompleted {
                         SurflyCard(color: SurflyTheme.softMint) {
                             Label("Session logged", systemImage: "checkmark.circle").font(.headline)
@@ -105,7 +111,7 @@ struct LessonDetailView: View {
                     }
                     if lesson.status == "planned" {
                         if !lesson.calendarExported {
-                            Button("Edit lesson") { showLocalEditor = true }.disabled(busy)
+                            Button("Edit lesson") { showLocalEditor = true }.disabled(busy || lesson.timeZoneVerifiedAt == nil)
                         }
                         if lesson.start < Date() {
                             Button { showCompletion = true } label: { Label("Log completed session", systemImage: "checkmark.circle") }
@@ -166,7 +172,7 @@ struct LessonDetailView: View {
             lesson.checkedGearIDs = lesson.checkedGearIDs.filter { lesson.gearIDs.contains($0) }
             lesson.forecastSummary = snapshot.summary
             lesson.forecastFetchedAt = forecast.fetchedAt
-            lesson.timeZoneIdentifier = forecast.timeZoneIdentifier
+            lesson.applyVerifiedTimeZone(forecast.timeZone)
             persist()
         } catch { self.error = error.localizedDescription }
     }

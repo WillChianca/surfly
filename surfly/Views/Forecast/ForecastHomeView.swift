@@ -154,10 +154,12 @@ struct ForecastHomeView: View {
         }
     }
 
+    private var scoreLevel: SurfingLevel? { model.score.map(SurfingLevel.classify) }
+    private var scoreInk: Color { scoreLevel?.foreground ?? .white }
     private var conditionsCard: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Beginner Friendly Score").font(.subheadline)
+                Text("Surfing Score").font(.subheadline.weight(.semibold))
                 Spacer()
                 Button { showSources = true } label: { Image(systemName: "sparkles") }
                     .accessibilityLabel("How the score is calculated")
@@ -167,20 +169,20 @@ struct ForecastHomeView: View {
                 VStack(alignment: .leading, spacing: 8) { scoreNumber; scoreBadge }
             }
             Text(scoreDescription).font(.subheadline)
-            Rectangle().fill(.white.opacity(0.22)).frame(height: 1)
+            Rectangle().fill(scoreInk.opacity(0.22)).frame(height: 1)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 10) { metrics }
                 VStack(alignment: .leading, spacing: 16) { metrics }
             }
             if let hour = model.displayHour {
                 Text("Forecast for \(ForecastClock.text(hour.time, format: "EEE d MMM · HH:mm", timeZone: model.timeZone)) · \(model.timeZone.identifier)")
-                    .font(.caption2).foregroundStyle(.white.opacity(0.85))
+                    .font(.caption2).foregroundStyle(scoreInk.opacity(0.85))
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(scoreInk)
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [SurflyTheme.forecastTeal, SurflyTheme.deepTeal], startPoint: .topLeading, endPoint: .bottomTrailing),
+        .background(LinearGradient(colors: [scoreLevel?.color ?? .gray, (scoreLevel?.color ?? .gray).opacity(0.88)], startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 22))
     }
 
@@ -192,17 +194,13 @@ struct ForecastHomeView: View {
     }
 
     private var scoreBadge: some View {
-        Label(model.score.map { $0 >= 75 ? "More favourable" : $0 >= 60 ? "Mixed conditions" : "Challenging" } ?? "Insufficient data",
-              systemImage: (model.score ?? 0) >= 75 ? "checkmark" : "info.circle")
+        Label(scoreLevel?.rawValue ?? "Insufficient data", systemImage: scoreLevel?.symbol ?? "info.circle")
             .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 7)
             .background(.white.opacity(0.14), in: Capsule())
     }
 
     private var scoreDescription: String {
-        guard let score = model.score else { return "A complete wave and wind forecast is needed to calculate this index." }
-        if score >= 75 { return "Gentler forecast conditions. Plan your session with an instructor." }
-        if score >= 60 { return "Some conditions need care. Check the beach with your instructor." }
-        return "Demanding conditions for beginners. Consider a land-based lesson."
+        scoreLevel?.explanation ?? "A complete wave and wind forecast is needed to calculate this index."
     }
 
     @ViewBuilder private var metrics: some View {
@@ -221,9 +219,9 @@ struct ForecastHomeView: View {
 
     private func metric(_ title: String, icon: String, value: String, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Label(title, systemImage: icon).font(.caption2).foregroundStyle(.white.opacity(0.8))
+            Label(title, systemImage: icon).font(.caption2).foregroundStyle(scoreInk.opacity(0.8))
             Text(value).font(.subheadline.weight(.semibold)).fixedSize(horizontal: true, vertical: false)
-            Text(detail).font(.caption2).foregroundStyle(.white.opacity(0.9))
+            Text(detail).font(.caption2).foregroundStyle(scoreInk.opacity(0.9))
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -348,6 +346,7 @@ private struct ForecastSourcesView: View {
                 Section("Beginner index · experimental v1") {
                     Text("For beaches without a verified shore orientation, wind is shown by compass direction and no onshore adjustment is applied. A pin on the map does not verify that a beach is suitable for surfing.")
                     Text("Weighted score: wave height 60%, wind speed 25%, wave period 15%. Onshore wind can reduce the score. Large waves, strong wind/gusts or energetic swell cap it at 25%. Missing required values mean no score.")
+                    Text("Display bands: Beginner 75–100 (green), Intermediary 60–74 (yellow), Pro 30–59 (red), Surf not recommended 0–29 (grey). These are labels for the same experimental index, not skill certification or a safety assessment.")
                     Text("These are product rules, not a validated probability of safety. Tides, currents, seabed, crowds, beach flags and lifeguard coverage are not evaluated. Local instruction is essential.")
                     Text("A two-hour window needs three consecutive daytime samples, all scoring at least 60, ending before sunset. Nearby suggestions require an improvement of at least 10 points at matching timestamps, within 25 km of the selected beach.")
                 }

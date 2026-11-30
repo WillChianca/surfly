@@ -1,106 +1,242 @@
 import SwiftUI
-import SwiftData
+import PhotosUI
 import CoreLocation
 import EventKit
 
+struct ProfileAvatar: View {
+    let data: Data?
+    let initials: String
+    var size: CGFloat = 44
+    var body: some View {
+        Group {
+            if let data, let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Text(initials).font(.system(size: size * 0.32, weight: .semibold, design: .rounded))
+                    .foregroundStyle(SurflyTheme.forecastTeal).frame(width: size, height: size)
+                    .background(SurflyTheme.softMint)
+            }
+        }.frame(width: size, height: size).clipShape(Circle())
+            .overlay(Circle().stroke(.white, lineWidth: size > 60 ? 4 : 2))
+            .accessibilityLabel("Profile photo")
+    }
+}
+
 struct ProfileView: View {
     @EnvironmentObject private var auth: AuthViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var showLogin = false
+    @State private var showEditor = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 22) {
+                    VStack(spacing: 12) {
+                        Button { if auth.isAuthenticated { showEditor = true } else { showLogin = true } } label: {
+                            ProfileAvatar(data: auth.photoData, initials: auth.isAuthenticated ? auth.userInitials : "S", size: 96)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "camera.fill").font(.caption).foregroundStyle(.white)
+                                        .padding(10).background(SurflyTheme.forecastTeal, in: Circle())
+                                }
+                        }.accessibilityLabel("Change profile photo").disabled(auth.isAuthenticated && !auth.profileReady)
+                        Text(auth.isAuthenticated ? auth.currentUserName : "Your place by the ocean")
+                            .font(.title2.weight(.bold)).multilineTextAlignment(.center)
+                        if let email = auth.currentUserEmail {
+                            Text(email).font(.subheadline).foregroundStyle(SurflyTheme.mutedText).textSelection(.enabled)
+                        }
+                        if let type = auth.accountType {
+                            Label(type.profileTitle, systemImage: type.symbol).font(.caption.weight(.semibold))
+                                .padding(.horizontal, 14).padding(.vertical, 7).background(.white, in: Capsule())
+                        }
+                        Button(auth.isAuthenticated ? "Edit profile" : "Sign in or create an account") {
+                            if auth.isAuthenticated { showEditor = true } else { showLogin = true }
+                        }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).disabled(auth.isAuthenticated && !auth.profileReady)
+                    }.frame(maxWidth: .infinity).padding(24)
+                        .background(LinearGradient(colors: [SurflyTheme.softMint, SurflyTheme.background], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 28))
+
+                    if auth.profileLoading { ProgressView("Loading your profile…") }
+                    if let message = auth.profileMessage {
+                        SurflyCard(color: SurflyTheme.warmSand) {
+                            Text(message).font(.subheadline)
+                            HStack {
+                                Button("Retry") { Task { await auth.reloadProfile() } }
+                                if auth.accountType == nil, auth.profileReady { Button("Complete profile") { showEditor = true } }
+                            }
+                        }
+                    }
+                    SurflyCard {
+                        NavigationLink { ProfileSettingsView() } label: {
+                            profileRow("Settings", subtitle: "Location, units, AI and reminders", icon: "slider.horizontal.3")
+                        }.buttonStyle(.plain)
+                        Divider()
+                        NavigationLink { ProfileDataView() } label: {
+                            profileRow("Your data", subtitle: "What's saved and where", icon: "lock.shield")
+                        }.buttonStyle(.plain)
+                    }
+                    if auth.isAuthenticated {
+                        Button {
+                            auth.signOut()
+                            if !auth.isAuthenticated { dismiss() }
+                        } label: {
+                            Label("Log out", systemImage: "rectangle.portrait.and.arrow.right").font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity).padding(17)
+                        }.foregroundStyle(SurflyTheme.accentCoralText).background(SurflyTheme.alertCoral, in: RoundedRectangle(cornerRadius: 16))
+                            .disabled(auth.isLoading)
+                    }
+                    if let error = auth.errorMessage { Text(error).font(.caption).foregroundStyle(SurflyTheme.accentCoralText) }
+                    Text("SURFLY · MAKE TIME FOR THE OCEAN").font(.caption2.weight(.medium)).tracking(1.5).foregroundStyle(SurflyTheme.mutedText)
+                }.padding(20).frame(maxWidth: 620).frame(maxWidth: .infinity)
+            }.background(SurflyTheme.background).foregroundStyle(SurflyTheme.darkSlate)
+                .navigationTitle("My profile").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+                .sheet(isPresented: $showLogin) { LoginView() }
+                .sheet(isPresented: $showEditor) { EditProfileView() }
+        }.tint(SurflyTheme.forecastTeal)
+    }
+
+    private func profileRow(_ title: String, subtitle: String, icon: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon).font(.title3).foregroundStyle(SurflyTheme.forecastTeal)
+                .frame(width: 44, height: 44).background(SurflyTheme.softMint, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                Text(subtitle).font(.caption).foregroundStyle(SurflyTheme.mutedText)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(SurflyTheme.mutedText)
+        }.padding(.vertical, 3)
+    }
+}
+
+private struct EditProfileView: View {
+    @EnvironmentObject private var auth: AuthViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var type: AccountType?
+    @State private var photo: Data?
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var photoLoading = false
+    @State private var photoError: String?
+    @State private var initialized = false
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(spacing: 12) {
+                        ProfileAvatar(data: photo, initials: auth.userInitials, size: 108)
+                        PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                            Label(photo == nil ? "Add a profile photo" : "Choose another photo", systemImage: "photo")
+                        }.disabled(auth.isLoading)
+                        if photoLoading { ProgressView("Preparing photo…") }
+                        if photo != nil {
+                            Button("Remove photo", role: .destructive) {
+                                photo = nil; selectedPhoto = nil; photoLoading = false; photoError = nil
+                            }.disabled(auth.isLoading)
+                        }
+                    }.frame(maxWidth: .infinity).padding(.vertical, 12)
+                    SurflyCard {
+                        Text("Your name").font(.headline)
+                        TextField("Name or school name", text: $name).textContentType(.name).textInputAutocapitalization(.words)
+                            .padding(14).background(SurflyTheme.background, in: RoundedRectangle(cornerRadius: 12))
+                        Text("This is how you appear in Surfly.").font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
+                    SurflyCard {
+                        Text("I use Surfly as a…").font(.headline)
+                        ForEach(AccountType.allCases) { option in
+                            Button { type = option } label: {
+                                HStack {
+                                    Label(option.profileTitle, systemImage: option.symbol)
+                                    Spacer()
+                                    Image(systemName: type == option ? "checkmark.circle.fill" : "circle")
+                                }.padding(.vertical, 9)
+                            }
+                        }
+                    }
+                    if let error = photoError ?? auth.errorMessage { Text(error).font(.subheadline).foregroundStyle(SurflyTheme.accentCoralText) }
+                    Button {
+                        guard let type else { return }
+                        Task { if await auth.saveProfile(name: name, type: type, photo: photo) { dismiss() } }
+                    } label: {
+                        if auth.isLoading { ProgressView().tint(.white) } else { Text("Save changes") }
+                    }.buttonStyle(ForecastPrimaryButton())
+                        .disabled(type == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || auth.isLoading || photoLoading)
+                }.padding(20).frame(maxWidth: 620).frame(maxWidth: .infinity)
+            }.background(SurflyTheme.background).foregroundStyle(SurflyTheme.darkSlate)
+                .navigationTitle("Edit profile").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(auth.isLoading) } }
+                .onAppear {
+                    guard !initialized else { return }
+                    name = auth.currentUserName; type = auth.accountType; photo = auth.photoData; initialized = true
+                    auth.errorMessage = nil
+                }
+                .task(id: selectedPhoto) {
+                    guard let selectedPhoto else { photoLoading = false; return }
+                    photoLoading = true; photoError = nil
+                    defer { if self.selectedPhoto == selectedPhoto { photoLoading = false } }
+                    do {
+                        guard let data = try await selectedPhoto.loadTransferable(type: Data.self) else { throw ProfileError.invalidPhoto }
+                        try Task.checkCancellation()
+                        photo = try AccountProfileService.avatar(from: data)
+                    } catch { if !Task.isCancelled { photoError = error.localizedDescription } }
+                }
+                .onChange(of: auth.userID) { _, _ in dismiss() }
+        }.tint(SurflyTheme.forecastTeal).interactiveDismissDisabled(auth.isLoading)
+    }
+}
+
+private struct ProfileSettingsView: View {
     @EnvironmentObject private var location: BeachLocationService
     @EnvironmentObject private var calendar: LessonCalendarService
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("useLocationOnLaunch") private var useLocationOnLaunch = true
     @AppStorage("distanceUnit") private var distanceUnit = "km"
     @AppStorage("defaultReminder") private var reminder = 60
     @AppStorage("aiEnabled") private var aiEnabled = true
-    @State private var name = ""
-    @State private var showLogin = false
-    @State private var nameSaved = false
-
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    HStack(spacing: 16) {
-                        Text(auth.isAuthenticated ? auth.userInitials : "S")
-                            .font(.title.weight(.semibold)).foregroundStyle(SurflyTheme.forecastTeal)
-                            .frame(width: 66, height: 66).background(SurflyTheme.softMint, in: Circle())
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(auth.isAuthenticated ? auth.currentUserName : "Welcome to Surfly").font(.headline)
-                            Text(auth.currentUserEmail ?? "Explore beaches without an account")
-                                .font(.caption).foregroundStyle(SurflyTheme.mutedText).textSelection(.enabled)
-                        }
-                    }.padding(.vertical, 8)
-                    if !auth.isAuthenticated { Button("Sign in or create account") { showLogin = true } }
-                }
-                if auth.isAuthenticated {
-                    Section("Your profile") {
-                        TextField("Name", text: $name).textContentType(.name)
-                        Button("Save name") {
-                            Task { nameSaved = await auth.updateName(name) }
-                        }.disabled(auth.isLoading || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        if nameSaved { Label("Name saved", systemImage: "checkmark.circle").foregroundStyle(SurflyTheme.forecastTeal) }
-                        if let error = auth.errorMessage { Text(error).font(.caption).foregroundStyle(.red) }
-                    }
-                }
-                Section("Settings") {
-                    Toggle("Find nearby beaches on launch", isOn: $useLocationOnLaunch)
-                    Picker("Distance units", selection: $distanceUnit) {
-                        Text("Kilometres").tag("km")
-                        Text("Miles").tag("mi")
-                    }
-                    Toggle("Gemini surf suggestions", isOn: $aiEnabled)
-                    Picker("Default lesson reminder", selection: $reminder) {
-                        Text("None").tag(-1)
-                        Text("At start").tag(0)
-                        Text("30 minutes before").tag(30)
-                        Text("1 hour before").tag(60)
-                        Text("1 day before").tag(1440)
-                    }
-                    Text("Reminders are delivered by Apple Calendar for synced lessons. Forecast-based suggestions remain available when Gemini is off.")
-                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                }
-                Section("Permissions") {
-                    LabeledContent("Location", value: locationStatus)
-                    LabeledContent("Calendar", value: calendar.hasFullAccess ? "Read & write" : calendar.authorization == .writeOnly ? "Write only" : "Not connected")
-                    Button("Open iOS settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
-                    Text("Your precise location stays on this device except when searching Apple Maps nearby. Forecast requests use the selected beach coordinates.")
-                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                }
-                Section("About your data") {
-                    Text("Lessons, checklists and session history are stored on this device, separately for each signed-in account. They are not yet backed up to the cloud.")
-                    Text("Your name and sign-in are managed by Firebase. Apple Maps provides beach search; Open-Meteo provides model forecasts.")
-                    Link("Open-Meteo data sources", destination: URL(string: "https://open-meteo.com/en/docs/marine-weather-api")!)
-                }.font(.footnote)
-                if auth.isAuthenticated {
-                    Section {
-                        Button("Log out", role: .destructive) {
-                            auth.signOut()
-                            if !auth.isAuthenticated { dismiss() }
-                        }.disabled(auth.isLoading)
-                    } footer: { Text("Your local history is kept for your next sign-in on this device.") }
-                }
+        Form {
+            Section("Explore") {
+                Toggle(isOn: $useLocationOnLaunch) { Label("Nearby beaches on launch", systemImage: "location") }
+                Picker(selection: $distanceUnit) {
+                    Text("Kilometres").tag("km"); Text("Miles").tag("mi")
+                } label: { Label("Distance units", systemImage: "ruler") }
             }
-            .scrollContentBackground(.hidden).background(SurflyTheme.background)
-            .navigationTitle("My profile")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .onAppear { name = auth.currentUserName; location.recheckPermission(); calendar.refreshAuthorization() }
-            .onChange(of: auth.currentUserName) { _, value in name = value }
-            .onChange(of: name) { _, _ in nameSaved = false }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active { location.recheckPermission(); calendar.refreshAuthorization() }
+            Section {
+                Toggle(isOn: $aiEnabled) { Label("AI Surf Advisor", systemImage: "sparkles") }
+            } header: { Text("Forecast") } footer: { Text("When off, you still get suggestions calculated from the forecast.") }
+            Section {
+                Picker(selection: $reminder) {
+                    Text("No reminder").tag(-1); Text("At start").tag(0)
+                    Text("30 minutes before").tag(30); Text("1 hour before").tag(60); Text("1 day before").tag(1440)
+                } label: { Label("Lesson reminder", systemImage: "bell") }
+            } header: { Text("Your lessons") } footer: { Text("Apple Calendar delivers reminders for synced lessons.") }
+            Section("Device permissions") {
+                LabeledContent("Location", value: location.authorization == .authorizedAlways || location.authorization == .authorizedWhenInUse ? (location.isApproximate ? "Approximate" : "Allowed") : "Not allowed")
+                LabeledContent("Calendar", value: calendar.hasFullAccess ? "Connected" : calendar.authorization == .writeOnly ? "Add only" : "Not connected")
+                Button("Manage in iOS Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
             }
-            .sheet(isPresented: $showLogin) { LoginView() }
-        }.tint(SurflyTheme.forecastTeal)
+        }.scrollContentBackground(.hidden).background(SurflyTheme.background).navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .onAppear { refresh() }
+            .onChange(of: scenePhase) { _, phase in if phase == .active { refresh() } }
     }
+    private func refresh() { location.recheckPermission(); calendar.refreshAuthorization() }
+}
 
-    private var locationStatus: String {
-        switch location.authorization {
-        case .authorizedAlways, .authorizedWhenInUse: location.isApproximate ? "Approximate" : "Allowed"
-        case .denied: "Denied"
-        case .restricted: "Restricted"
-        default: "Not requested"
-        }
+private struct ProfileDataView: View {
+    var body: some View {
+        List {
+            Section("Your cloud profile") {
+                Text("Your name, account type and profile photo are saved privately with your Firebase account. The photo is resized before uploading.")
+            }
+            Section("On this device") {
+                Text("Lessons, checklists and session history stay on this device, separately for each account. Logging out keeps them for your next sign-in. Beach favourites and preferences are shared on this device.")
+            }
+            Section("Forecast and search") {
+                Text("Apple Maps searches for beaches. Open-Meteo receives the selected beach coordinates for its forecasts. Gemini only receives forecast candidates when AI suggestions are enabled.")
+                Link("Open-Meteo data sources", destination: URL(string: "https://open-meteo.com/en/docs/marine-weather-api")!)
+            }
+        }.navigationTitle("Your data").navigationBarTitleDisplayMode(.inline)
     }
 }

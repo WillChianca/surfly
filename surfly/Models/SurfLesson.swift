@@ -11,6 +11,8 @@ final class SurfLesson {
     var latitude: Double
     var longitude: Double
     var timeZoneIdentifier: String
+    var timeZoneVerifiedAt: Date?
+    var timeZoneNotice: String?
     var seawardBearing: Double?
     var start: Date
     var end: Date
@@ -40,6 +42,7 @@ final class SurfLesson {
         latitude = beach.latitude
         longitude = beach.longitude
         timeZoneIdentifier = beach.timeZone.identifier
+        timeZoneVerifiedAt = beach.knownTimeZone == nil ? nil : Date()
         seawardBearing = beach.seawardBearing
         self.start = start
         self.end = end
@@ -60,6 +63,13 @@ final class SurfLesson {
                   seawardBearing: seawardBearing, timeZoneIdentifier: timeZoneIdentifier, source: "Saved lesson")
     }
     var gear: [GearItem] { gearIDs.compactMap(GearItem.init(rawValue:)) }
+    func applyVerifiedTimeZone(_ zone: TimeZone) {
+        if zone.identifier != timeZoneIdentifier {
+            timeZoneNotice = "The beach timezone has been corrected. The saved event instant is unchanged; please review its local start time."
+        }
+        timeZoneIdentifier = zone.identifier
+        timeZoneVerifiedAt = Date()
+    }
     var eventURL: URL { URL(string: "surfly://lesson/\(id.uuidString)")! }
     var isCompleted: Bool { status == "completed" && actualStart != nil && (waterMinutes ?? 0) > 0 }
     var title: String { instructor.isEmpty ? "Surf lesson" : "Surf lesson · \(instructor)" }

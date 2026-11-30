@@ -169,7 +169,7 @@ struct ExploreBeachesView: View {
     }
     private func pinColor(_ beach: SurfBeach) -> Color {
         guard let value = forecasts.score(for: beach) else { return .gray }
-        return value >= 75 ? SurflyTheme.forecastTeal : value >= 60 ? .orange : SurflyTheme.accentCoralText
+        return SurfingLevel.classify(value).color
     }
     private func detail(_ beach: SurfBeach) -> some View {
         VStack(alignment: .leading, spacing: 12) {

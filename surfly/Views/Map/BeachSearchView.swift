@@ -25,7 +25,7 @@ struct BeachSearchView: View {
                     Button { dismiss(); onExploreMap() } label: { Label("Choose a coastal point on the map", systemImage: "map") }
                 }
                 if !query.isEmpty {
-                    Section("Apple Maps results") {
+                    Section(search.resultHeading) {
                         if search.isSearching { ProgressView("Searching beaches…") }
                         if let error = search.error { Text(error).font(.caption).foregroundStyle(.secondary) }
                         beachRows(search.results)
@@ -38,12 +38,14 @@ struct BeachSearchView: View {
                         .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 }
             }
-            .searchable(text: $query, prompt: "Beach name, city or country")
+            .searchable(text: $query, prompt: "Beach or city · e.g. Figueira da Foz")
+            .onChange(of: query) { _, _ in search.cancel() }
             .task(id: query) {
                 do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
                 await search.find(query)
             }
             .navigationTitle("Find your beach")
+            .onDisappear { search.cancel() }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }.tint(SurflyTheme.forecastTeal)
     }

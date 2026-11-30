@@ -82,8 +82,10 @@ final class ForecastViewModel: ObservableObject {
             try Task.checkCancellation()
             guard requestID == token else { return }
             forecast = loaded
+            self.beach = loaded.beach
             if !days.contains(selectedDay), let first = days.first { selectedDay = first }
             isLoading = false
+            updateAdvice() // Do not wait for up to four nearby forecasts before advising on this beach.
             isComparing = true
             let discovered: [SurfBeach]
             do { discovered = try await BeachDiscoveryService.nearby(beach.location) }
@@ -112,7 +114,6 @@ final class ForecastViewModel: ObservableObject {
             }
             guard requestID == token else { return }
             isComparing = false
-            updateAdvice()
         } catch {
             guard requestID == token else { return }
             isLoading = false
@@ -132,7 +133,7 @@ final class ForecastViewModel: ObservableObject {
         let options = windows
         let localWindow = options.first
         advice = SurfAdvice(window: localWindow, gear: localWindow.map { ForecastEngine.gear(for: $0.hours) } ?? [], isAI: false)
-        guard !options.isEmpty, !isComparing, AppSettings.aiEnabled else { return }
+        guard !options.isEmpty, AppSettings.aiEnabled else { return }
         isAdvising = true
         let comparison = betterSpot.map { "\($0.beach.name) has a higher computed score in the same time window." }
         adviceTask = Task { [weak self] in
@@ -144,7 +145,7 @@ final class ForecastViewModel: ObservableObject {
                 self.advice = result
             } catch {
                 guard !Task.isCancelled, self.adviceID == token else { return }
-                self.advisorError = "AI advisor unavailable. Showing a forecast-based suggestion."
+                self.advisorError = SurfAdvisorService.failureMessage(error)
             }
         }
     }

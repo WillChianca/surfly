@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+        C0DEC0053096606F0087745A /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DEC0063096606F0087745A /* FirebaseFirestore */; };
         C0DEC0013096606F0087745A /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = C0DEC0033096606F0087745A /* FirebaseAILogic */; };
         C0DEC0023096606F0087745A /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = C0DEC0043096606F0087745A /* FirebaseAppCheck */; };
 		BEA815473096606F0087745A /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = BEA815463096606F0087745A /* FirebaseAuth */; };
@@ -62,6 +63,7 @@
 				BEA815493096606F0087745A /* FirebaseCore in Frameworks */,
                 C0DEC0013096606F0087745A /* FirebaseAILogic in Frameworks */,
                 C0DEC0023096606F0087745A /* FirebaseAppCheck in Frameworks */,
+                C0DEC0053096606F0087745A /* FirebaseFirestore in Frameworks */,
 				BEA815473096606F0087745A /* FirebaseAuth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -127,6 +129,7 @@
 				BEA815483096606F0087745A /* FirebaseCore */,
                 C0DEC0033096606F0087745A /* FirebaseAILogic */,
                 C0DEC0043096606F0087745A /* FirebaseAppCheck */,
+                C0DEC0063096606F0087745A /* FirebaseFirestore */,
 			);
 			productName = surfly;
 			productReference = BEB8C3ED308F0296005A963C /* surfly.app */;
@@ -428,6 +431,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				CODE_SIGN_ENTITLEMENTS = surfly/surfly.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.surfly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -462,6 +466,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				CODE_SIGN_ENTITLEMENTS = surfly/surfly.entitlements;
 				PRODUCT_BUNDLE_IDENTIFIER = com.surfly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -607,6 +612,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+        C0DEC0063096606F0087745A /* FirebaseFirestore */ = {
+            isa = XCSwiftPackageProductDependency;
+            package = BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+            productName = FirebaseFirestore;
+        };
         C0DEC0033096606F0087745A /* FirebaseAILogic */ = {
             isa = XCSwiftPackageProductDependency;
             package = BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;

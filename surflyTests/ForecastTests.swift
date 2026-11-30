@@ -75,6 +75,8 @@ final class ForecastTests: XCTestCase {
         let result = try SurfAdvisorService.validate(AdvisorSelection(windowID: window.id, gearIDs: gear), candidates: [window])
         XCTAssertEqual(result.window?.start, window.start)
         XCTAssertTrue(result.isAI)
+        let selectionOnly = try SurfAdvisorService.validate(AdvisorSelection(windowID: window.id), candidates: [window])
+        XCTAssertEqual(selectionOnly.gear.map(\.rawValue), gear)
     }
 
     func testMarineAndWeatherJoinByTimestampNotArrayIndex() throws {
@@ -84,7 +86,7 @@ final class ForecastTests: XCTestCase {
                                       hourly: ["time": [time, time + 3600], "wave_height": [nil, 0.5], "wave_period": [8, 8]], daily: nil)
         let weather = OpenMeteoResponse(latitude: beach.latitude, longitude: beach.longitude,
                                        hourly_units: ["wind_speed_10m": "km/h", "wind_direction_10m": "°", "wind_gusts_10m": "km/h"],
-                                       hourly: ["time": [time + 3600], "wind_speed_10m": [12], "wind_direction_10m": [90], "wind_gusts_10m": [15]], daily: nil)
+                                       hourly: ["time": [time + 3600], "wind_speed_10m": [12], "wind_direction_10m": [90], "wind_gusts_10m": [15]], daily: nil, timezone: "Europe/Lisbon")
         let result = try OpenMeteoService.merge(marine: marine, weather: weather, beach: beach, fetchedAt: start)
         XCTAssertNil(result.hours[0].waveHeight)
         XCTAssertNil(result.hours[0].windSpeed)

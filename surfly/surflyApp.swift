@@ -2,6 +2,14 @@ import SwiftUI
 import SwiftData
 import FirebaseCore // 1. Importar o Firebase
 import FirebaseAppCheck
+import DeviceCheck
+
+final class SurflyAppCheckProviderFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
+        if DCAppAttestService.shared.isSupported { return AppAttestProvider(app: app) }
+        return DeviceCheckProvider(app: app)
+    }
+}
 
 // 2. Criar o AppDelegate para configurar o Firebase no arranque
 class AppDelegate: NSObject, UIApplicationDelegate {
@@ -10,8 +18,10 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         #if DEBUG
         // Register the simulator token in Firebase App Check; never commit the token.
         AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+        #else
+        AppCheck.setAppCheckProviderFactory(SurflyAppCheckProviderFactory())
         #endif
-        // Release uses Firebase App Check's default DeviceCheck provider.
+        // Register App Attest for Release and each development installation's debug token in Firebase.
         FirebaseApp.configure()
         return true
     }

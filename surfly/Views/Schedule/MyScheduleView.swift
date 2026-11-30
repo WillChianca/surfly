@@ -119,6 +119,9 @@ struct MyScheduleView: View {
             }
             .sheet(isPresented: $showImport) { CalendarImportView(existing: allLessons) }
             .onAppear { refreshCalendar() }
+            .task(id: (auth.userID ?? "") + allLessons.map { "\($0.id):\($0.latitude):\($0.longitude)" }.joined()) {
+                await repairLessonTimeZones()
+            }
             .onChange(of: scenePhase) { _, phase in if phase == .active { refreshCalendar() } }
             .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in refreshCalendar() }
             .refreshable { refreshCalendar() }
@@ -126,6 +129,21 @@ struct MyScheduleView: View {
     }
 
     private func moveWeek(_ value: Int) { selectedDate = Calendar.current.date(byAdding: .weekOfYear, value: value, to: selectedDate) ?? selectedDate }
+    private func repairLessonTimeZones() async {
+        guard let owner = auth.userID else { return }
+        for lesson in allLessons where lesson.ownerID == owner && lesson.timeZoneVerifiedAt == nil {
+            let beach = lesson.beach
+            do {
+                let zone = try await BeachTimeZoneService.shared.resolve(beach)
+                guard !Task.isCancelled, auth.userID == owner,
+                      lesson.latitude == beach.latitude, lesson.longitude == beach.longitude else { return }
+                lesson.applyVerifiedTimeZone(zone)
+                try context.save()
+            } catch {
+                if !Task.isCancelled { error = "Some beach timezones could not be verified. Open Schedule again when connected." }
+            }
+        }
+    }
     private func refreshCalendar() {
         guard let owner = auth.userID else { return }
         calendar.reconcile(allLessons, ownerID: owner)
@@ -139,15 +157,16 @@ struct LessonSummaryCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 4) {
-                Text(ForecastClock.text(lesson.start, format: "d", timeZone: lesson.beach.timeZone)).font(.largeTitle.weight(.bold))
-                Text(ForecastClock.text(lesson.start, format: "MMM", timeZone: lesson.beach.timeZone).uppercased()).font(.caption.weight(.bold))
+                Text(lesson.timeZoneVerifiedAt == nil ? "—" : ForecastClock.text(lesson.start, format: "d", timeZone: lesson.beach.timeZone)).font(.largeTitle.weight(.bold))
+                Text(lesson.timeZoneVerifiedAt == nil ? "LOCAL" : ForecastClock.text(lesson.start, format: "MMM", timeZone: lesson.beach.timeZone).uppercased()).font(.caption.weight(.bold))
             }.frame(width: 58).padding(.vertical, 8).background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 9) {
                 Text(lesson.status == "cancelled" ? "CANCELLED" : lesson.isCompleted ? "COMPLETED" : lesson.start <= Date() ? "SESSION TO LOG" : "PLANNED LESSON").font(.caption2.weight(.bold))
                 Text(lesson.title).font(.headline)
-                Label(lesson.timeLabel, systemImage: "clock").font(.caption)
+                Label(lesson.timeZoneVerifiedAt == nil ? "Checking lesson time…" : lesson.timeLabel, systemImage: "clock").font(.caption)
                 Label(lesson.beachName, systemImage: "mappin.and.ellipse").font(.caption)
-                Text(lesson.timeZoneIdentifier).font(.caption2).opacity(0.85)
+                Text(lesson.timeZoneVerifiedAt == nil ? "Verifying beach local time…" : BeachTimeZoneService.label(lesson.beach.timeZone, at: lesson.start)).font(.caption2).opacity(0.85)
+                if lesson.timeZoneNotice != nil { Text("Local time corrected · review lesson").font(.caption2.weight(.semibold)) }
                 Text(lesson.calendarSyncMessage != nil ? "Calendar needs attention" : lesson.calendarExported ? "Synced to Calendar" : "Saved on this device")
                     .font(.caption2).opacity(0.85)
             }
@@ -178,12 +197,13 @@ private struct CalendarImportView: View {
                         let beach = SurfBeach(id: BeachDiscoveryService.identifier(latitude: point.coordinate.latitude, longitude: point.coordinate.longitude),
                                               name: event.structuredLocation?.title ?? "Calendar beach", region: "",
                                               latitude: point.coordinate.latitude, longitude: point.coordinate.longitude,
-                                              seawardBearing: nil, timeZoneIdentifier: event.timeZone?.identifier ?? TimeZone.current.identifier,
+                                              seawardBearing: nil, timeZoneIdentifier: nil,
                                               source: "Imported calendar location")
                         let lesson = SurfLesson(ownerID: owner, beach: beach, start: event.startDate, end: event.endDate,
                                                 notes: event.notes ?? "", reminderMinutes: -1)
                         lesson.calendarExported = true
                         lesson.calendarEventID = event.eventIdentifier
+                        lesson.timeZoneVerifiedAt = nil
                         context.insert(lesson)
                         do { try context.save(); dismiss() }
                         catch { context.rollback(); self.error = "Could not import the lesson." }
