@@ -1,6 +1,6 @@
 import SwiftUI
 import SwiftData
-import CoreLocation
+internal import CoreLocation
 
 enum SurflyTab: Int {
     case forecast = 0

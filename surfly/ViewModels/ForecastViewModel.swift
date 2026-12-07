@@ -1,6 +1,6 @@
 import Foundation
 import Combine
-import CoreLocation
+internal import CoreLocation
 
 @MainActor
 final class ForecastViewModel: ObservableObject {
@@ -9,6 +9,7 @@ final class ForecastViewModel: ObservableObject {
     @Published private(set) var forecast: BeachForecast?
     @Published private(set) var nearby: [BeachForecast] = []
     @Published private(set) var isLoading = false
+    @Published private(set) var refreshError: String?
     @Published private(set) var isComparing = false
     @Published private(set) var error: String?
     @Published private(set) var comparisonError: String?
@@ -63,20 +64,25 @@ final class ForecastViewModel: ObservableObject {
     }
 
     func load(refresh: Bool = false) async {
+        let requestedBeach = beach
+        let hasExistingForecast = requestedBeach.map { forecast?.beach.id == $0.id } ?? false
         let token = UUID()
         requestID = token
         adviceID = UUID()
         adviceTask?.cancel()
-        forecast = nil
-        nearby = []
-        advice = nil
-        advisorError = nil
+        if !hasExistingForecast {
+            forecast = nil
+            nearby = []
+            advice = nil
+            advisorError = nil
+        }
         error = nil
+        refreshError = nil
         comparisonError = nil
         isAdvising = false
         isComparing = false
-        guard let beach else { isLoading = false; return }
-        isLoading = true
+        guard let beach = requestedBeach else { isLoading = false; return }
+        isLoading = !hasExistingForecast
         do {
             let loaded = try await api.forecast(for: beach, refresh: refresh)
             try Task.checkCancellation()
@@ -85,6 +91,7 @@ final class ForecastViewModel: ObservableObject {
             self.beach = loaded.beach
             if !days.contains(selectedDay), let first = days.first { selectedDay = first }
             isLoading = false
+            refreshError = nil
             updateAdvice() // Do not wait for up to four nearby forecasts before advising on this beach.
             isComparing = true
             let discovered: [SurfBeach]
@@ -118,7 +125,13 @@ final class ForecastViewModel: ObservableObject {
             guard requestID == token else { return }
             isLoading = false
             isComparing = false
-            if !Task.isCancelled { self.error = error.localizedDescription }
+            if !Task.isCancelled {
+                if hasExistingForecast {
+                    refreshError = "Could not refresh the forecast. Showing the last loaded data. \(error.localizedDescription)"
+                } else {
+                    self.error = error.localizedDescription
+                }
+            }
         }
     }
 

@@ -1,5 +1,5 @@
 import Foundation
-import CoreLocation
+internal import CoreLocation
 
 struct SurfBeach: Identifiable, Hashable, Codable {
     let id: String

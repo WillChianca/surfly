@@ -1,5 +1,5 @@
 import Foundation
-internal import _LocationEssentials
+internal import CoreLocation
 
 enum ForecastError: LocalizedError {
     case server(Int), invalidResponse, noData, inlandLocation

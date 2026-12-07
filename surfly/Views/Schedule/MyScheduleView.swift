@@ -93,6 +93,10 @@ struct MyScheduleView: View {
                         Label("Apple Calendar", systemImage: "calendar").font(.headline)
                         Text(calendar.hasFullAccess ? "Linked lessons refresh when Calendar changes." : "Connect to read changes and import surf lessons. Your local schedule works without Calendar access.")
                             .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                        if !calendar.hasFullAccess {
+                            Text("Access: \(calendar.authorizationDescription). \(calendar.settingsGuidance)")
+                                .font(.caption2).foregroundStyle(SurflyTheme.mutedText)
+                        }
                         if calendar.hasFullAccess {
                             Button("Import existing surf lessons") { showImport = true }
                             Button("Refresh linked lessons") { refreshCalendar() }

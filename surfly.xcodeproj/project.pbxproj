@@ -7,11 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-        C0DEC0053096606F0087745A /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = C0DEC0063096606F0087745A /* FirebaseFirestore */; };
-        C0DEC0013096606F0087745A /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = C0DEC0033096606F0087745A /* FirebaseAILogic */; };
-        C0DEC0023096606F0087745A /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = C0DEC0043096606F0087745A /* FirebaseAppCheck */; };
-		BEA815473096606F0087745A /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = BEA815463096606F0087745A /* FirebaseAuth */; };
-		BEA815493096606F0087745A /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = BEA815483096606F0087745A /* FirebaseCore */; };
+		1753A13E30BE016B00110E50 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A13D30BE016B00110E50 /* FirebaseAILogic */; };
+		1753A14030BE016B00110E50 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A13F30BE016B00110E50 /* FirebaseAppCheck */; };
+		1753A14230BE016B00110E50 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14130BE016B00110E50 /* FirebaseAuth */; };
+		1753A14430BE016B00110E50 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14330BE016B00110E50 /* FirebaseCore */; };
+		1753A14630BE016B00110E50 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14530BE016B00110E50 /* FirebaseFirestore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -60,11 +60,11 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				BEA815493096606F0087745A /* FirebaseCore in Frameworks */,
-                C0DEC0013096606F0087745A /* FirebaseAILogic in Frameworks */,
-                C0DEC0023096606F0087745A /* FirebaseAppCheck in Frameworks */,
-                C0DEC0053096606F0087745A /* FirebaseFirestore in Frameworks */,
-				BEA815473096606F0087745A /* FirebaseAuth in Frameworks */,
+				1753A14030BE016B00110E50 /* FirebaseAppCheck in Frameworks */,
+				1753A14230BE016B00110E50 /* FirebaseAuth in Frameworks */,
+				1753A14430BE016B00110E50 /* FirebaseCore in Frameworks */,
+				1753A14630BE016B00110E50 /* FirebaseFirestore in Frameworks */,
+				1753A13E30BE016B00110E50 /* FirebaseAILogic in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,11 +125,11 @@
 			);
 			name = surfly;
 			packageProductDependencies = (
-				BEA815463096606F0087745A /* FirebaseAuth */,
-				BEA815483096606F0087745A /* FirebaseCore */,
-                C0DEC0033096606F0087745A /* FirebaseAILogic */,
-                C0DEC0043096606F0087745A /* FirebaseAppCheck */,
-                C0DEC0063096606F0087745A /* FirebaseFirestore */,
+				1753A13D30BE016B00110E50 /* FirebaseAILogic */,
+				1753A13F30BE016B00110E50 /* FirebaseAppCheck */,
+				1753A14130BE016B00110E50 /* FirebaseAuth */,
+				1753A14330BE016B00110E50 /* FirebaseCore */,
+				1753A14530BE016B00110E50 /* FirebaseFirestore */,
 			);
 			productName = surfly;
 			productReference = BEB8C3ED308F0296005A963C /* surfly.app */;
@@ -214,7 +214,7 @@
 			mainGroup = BEB8C3E4308F0296005A963C;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BEB8C3EE308F0296005A963C /* Products */;
@@ -414,25 +414,27 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = surfly/surfly.debug.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2N3GLJ2WKV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
+				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
-                INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
-                INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
-                INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				CODE_SIGN_ENTITLEMENTS = surfly/surfly.entitlements;
-				PRODUCT_BUNDLE_IDENTIFIER = com.surfly;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bernardoneto.surfly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -449,25 +451,27 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = surfly/surfly.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2N3GLJ2WKV;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
+				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
-                INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
-                INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
-                INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				CODE_SIGN_ENTITLEMENTS = surfly/surfly.entitlements;
-				PRODUCT_BUNDLE_IDENTIFIER = com.surfly;
+				PRODUCT_BUNDLE_IDENTIFIER = com.bernardoneto.surfly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -601,7 +605,7 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+		1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
 			requirement = {
@@ -612,30 +616,30 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-        C0DEC0063096606F0087745A /* FirebaseFirestore */ = {
-            isa = XCSwiftPackageProductDependency;
-            package = BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-            productName = FirebaseFirestore;
-        };
-        C0DEC0033096606F0087745A /* FirebaseAILogic */ = {
-            isa = XCSwiftPackageProductDependency;
-            package = BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-            productName = FirebaseAILogic;
-        };
-        C0DEC0043096606F0087745A /* FirebaseAppCheck */ = {
-            isa = XCSwiftPackageProductDependency;
-            package = BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-            productName = FirebaseAppCheck;
-        };
-		BEA815463096606F0087745A /* FirebaseAuth */ = {
+		1753A13D30BE016B00110E50 /* FirebaseAILogic */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAILogic;
+		};
+		1753A13F30BE016B00110E50 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
+		1753A14130BE016B00110E50 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAuth;
 		};
-		BEA815483096606F0087745A /* FirebaseCore */ = {
+		1753A14330BE016B00110E50 /* FirebaseCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = BEA815453096606F0087745A /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCore;
+		};
+		1753A14530BE016B00110E50 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

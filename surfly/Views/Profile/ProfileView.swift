@@ -1,6 +1,6 @@
 import SwiftUI
 import PhotosUI
-import CoreLocation
+internal import CoreLocation
 import EventKit
 
 struct ProfileAvatar: View {
@@ -213,8 +213,11 @@ private struct ProfileSettingsView: View {
             } header: { Text("Your lessons") } footer: { Text("Apple Calendar delivers reminders for synced lessons.") }
             Section("Device permissions") {
                 LabeledContent("Location", value: location.authorization == .authorizedAlways || location.authorization == .authorizedWhenInUse ? (location.isApproximate ? "Approximate" : "Allowed") : "Not allowed")
-                LabeledContent("Calendar", value: calendar.hasFullAccess ? "Connected" : calendar.authorization == .writeOnly ? "Add only" : "Not connected")
-                Button("Manage in iOS Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                LabeledContent("Calendar", value: calendar.authorizationDescription)
+                if !calendar.hasFullAccess {
+                    Text(calendar.settingsGuidance).font(.footnote).foregroundStyle(SurflyTheme.mutedText)
+                }
+                Button("Open Surfly app settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
             }
         }.scrollContentBackground(.hidden).background(SurflyTheme.background).navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

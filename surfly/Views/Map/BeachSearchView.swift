@@ -1,5 +1,5 @@
 import SwiftUI
-import CoreLocation
+internal import CoreLocation
 
 struct BeachSearchView: View {
     @EnvironmentObject private var selection: BeachSelectionStore

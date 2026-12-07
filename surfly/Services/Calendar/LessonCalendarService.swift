@@ -1,7 +1,7 @@
 import Foundation
 import EventKit
 import Combine
-import CoreLocation
+internal import CoreLocation
 
 enum LessonCalendarError: LocalizedError {
     case denied, noCalendar, fullAccessNeeded, missingEvent
@@ -20,24 +20,68 @@ final class LessonCalendarService: ObservableObject {
     let store = EKEventStore()
     @Published private(set) var authorization = EKEventStore.authorizationStatus(for: .event)
     @Published var error: String?
-    var hasFullAccess: Bool { authorization == .fullAccess }
+    var hasFullAccess: Bool { authorization == .fullAccess || authorization == .authorized }
+
+    var authorizationDescription: String {
+        switch authorization {
+        case .notDetermined: "Not requested"
+        case .restricted: "Restricted by iOS"
+        case .denied: "Blocked in iOS Settings"
+        case .writeOnly: "Add only"
+        case .fullAccess: "Full access"
+        case .authorized: "Full access"
+        @unknown default: "Unknown"
+        }
+    }
+
+    var settingsGuidance: String {
+        switch authorization {
+        case .notDetermined:
+            "No Calendar permission is recorded yet. Tap Connect Calendar in My Schedule. If iOS shows no prompt, check that the installed build contains NSCalendarsFullAccessUsageDescription."
+        case .restricted:
+            "Calendar access is restricted by Screen Time or device management. Change that restriction in iOS Settings."
+        case .denied:
+            "Access was already denied. Open Settings > Privacy & Security > Calendars > Surfly and choose Full Access. If Surfly is missing, return to My Schedule and tap Connect Calendar once."
+        case .writeOnly:
+            "iOS allows adding events only. Full Access is needed to read, import, and synchronise lessons. Change it in Settings > Privacy & Security > Calendars > Surfly."
+        case .fullAccess, .authorized:
+            "Full Calendar access is enabled."
+        @unknown default:
+            "Check Calendar access in Settings > Privacy & Security > Calendars > Surfly."
+        }
+    }
 
     func refreshAuthorization() { authorization = EKEventStore.authorizationStatus(for: .event) }
 
     func connect() async -> Bool {
+        refreshAuthorization()
+        if hasFullAccess { error = nil; return true }
+        let purposeDescription = Bundle.main.object(forInfoDictionaryKey: "NSCalendarsFullAccessUsageDescription") as? String
+        guard let purposeDescription, !purposeDescription.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            error = "This app build is missing NSCalendarsFullAccessUsageDescription from its Info.plist. Rebuild the app after checking the Calendar permission setting in Xcode."
+            return false
+        }
+        if authorization == .denied || authorization == .restricted {
+            error = settingsGuidance
+            return false
+        }
         do {
             let allowed = try await store.requestFullAccessToEvents()
             refreshAuthorization()
-            error = allowed ? nil : "Enable full calendar access in Settings to read and synchronise your surf lessons."
+            error = allowed ? nil : settingsGuidance
             return allowed
-        } catch { self.error = error.localizedDescription; return false }
+        } catch {
+            refreshAuthorization()
+            self.error = "Calendar access request failed (\(authorizationDescription)): \(error.localizedDescription) \(settingsGuidance)"
+            return false
+        }
     }
 
     func export(_ lesson: SurfLesson, ownerID: String) async throws {
         guard lesson.ownerID == ownerID else { throw LessonCalendarError.denied }
         guard lesson.timeZoneVerifiedAt != nil else { throw BeachTimeZoneError.unavailable }
         refreshAuthorization()
-        if authorization != .fullAccess && authorization != .writeOnly {
+        if !hasFullAccess && authorization != .writeOnly {
             guard try await store.requestWriteOnlyAccessToEvents() else { throw LessonCalendarError.denied }
             refreshAuthorization()
         }

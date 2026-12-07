@@ -1,5 +1,5 @@
 import SwiftUI
-import CoreLocation
+internal import CoreLocation
 import SwiftData
 
 struct ForecastHomeView: View {
@@ -30,6 +30,13 @@ struct ForecastHomeView: View {
                         Text("Approximate location · distances are approximate").font(.caption2).foregroundStyle(SurflyTheme.mutedText)
                     }
                     daySelector
+                    if let refreshError = model.refreshError {
+                        Label(refreshError, systemImage: "arrow.clockwise.circle")
+                            .font(.caption).foregroundStyle(SurflyTheme.accentCoralText)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.white, in: RoundedRectangle(cornerRadius: 14))
+                    }
                     if model.isLoading {
                         statusCard(title: "Reading the ocean…", message: "Fetching the latest marine and weather forecasts.", loading: true)
                     } else if let error = model.error {
