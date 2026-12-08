@@ -24,7 +24,7 @@ struct MainTabView: View {
             // TAB 1: Forecast (Home) - Público
             ForecastHomeView(onExploreMap: { selectedTab = .map })
                 .tabItem {
-                    Label("Forecast", image: "SurflyLogo")
+                    Label("Forecast", systemImage: "water.waves")
                 }
                 .tag(SurflyTab.forecast)
             
