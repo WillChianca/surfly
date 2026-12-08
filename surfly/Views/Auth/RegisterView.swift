@@ -9,6 +9,7 @@ struct RegisterView: View {
     @State private var password = ""
     @State private var confirmPassword = ""
     @State private var accountType: AccountType = .surfer
+    @State private var surfStance: SurfStance?
     
     var onRegisterSuccess: (() -> Void)? = nil
     
@@ -46,6 +47,26 @@ struct RegisterView: View {
                             }.buttonStyle(.plain).accessibilityAddTraits(accountType == type ? .isSelected : [])
                         }
                     }
+                    if accountType == .surfer {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("STANCE").font(.caption.weight(.semibold)).foregroundStyle(SurflyTheme.mutedText)
+                            ForEach(SurfStance.allCases) { stance in
+                                Button { surfStance = stance } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: stance.symbol).font(.title2).frame(width: 34)
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(stance.title).font(.headline)
+                                            Text(stance.detail).font(.caption)
+                                        }
+                                        Spacer()
+                                        Image(systemName: surfStance == stance ? "checkmark.circle.fill" : "circle")
+                                    }.padding(16).foregroundStyle(SurflyTheme.darkSlate)
+                                        .background(surfStance == stance ? SurflyTheme.softMint : .white, in: RoundedRectangle(cornerRadius: 16))
+                                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(surfStance == stance ? SurflyTheme.forecastTeal : SurflyTheme.cardBorder))
+                                }.buttonStyle(.plain).accessibilityAddTraits(surfStance == stance ? .isSelected : [])
+                            }
+                        }
+                    }
                     inputField(title: "NOME", icon: "person", placeholder: "Wilton Junior", text: $name)
                     inputField(title: "EMAIL", icon: "envelope", placeholder: "teu.email@exemplo.com", text: $email, isEmail: true)
                     secureInputField(title: "PALAVRA-PASSE", placeholder: "Mínimo 6 caracteres", text: $password)
@@ -64,7 +85,8 @@ struct RegisterView: View {
                 
                 Button {
                     Task {
-                        if await authVM.register(name: name, email: email, password: password, confirmPassword: confirmPassword, type: accountType) {
+                        if await authVM.register(name: name, email: email, password: password, confirmPassword: confirmPassword,
+                                                 type: accountType, stance: accountType == .surfer ? surfStance : nil) {
                             onRegisterSuccess?()
                         }
                     }
@@ -83,7 +105,7 @@ struct RegisterView: View {
                     .background(SurflyTheme.primaryTeal)
                     .cornerRadius(16)
                 }
-                .disabled(authVM.isLoading)
+                .disabled(authVM.isLoading || (accountType == .surfer && surfStance == nil))
             }
             .padding(24)
         }

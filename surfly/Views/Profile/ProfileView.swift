@@ -114,6 +114,7 @@ private struct EditProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var type: AccountType?
+    @State private var stance: SurfStance?
     @State private var photo: Data?
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var photoLoading = false
@@ -153,21 +154,39 @@ private struct EditProfileView: View {
                             }
                         }
                     }
+                    if type == .surfer {
+                        SurflyCard {
+                            Text("Surf stance").font(.headline)
+                            ForEach(SurfStance.allCases) { option in
+                                Button { stance = option } label: {
+                                    HStack(alignment: .top, spacing: 12) {
+                                        Image(systemName: option.symbol).frame(width: 24).foregroundStyle(SurflyTheme.forecastTeal)
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text(option.title).font(.subheadline.weight(.semibold))
+                                            Text(option.detail).font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                                        }
+                                        Spacer()
+                                        Image(systemName: stance == option ? "checkmark.circle.fill" : "circle")
+                                    }.padding(.vertical, 8)
+                                }.buttonStyle(.plain).accessibilityAddTraits(stance == option ? .isSelected : [])
+                            }
+                        }
+                    }
                     if let error = photoError ?? auth.errorMessage { Text(error).font(.subheadline).foregroundStyle(SurflyTheme.accentCoralText) }
                     Button {
                         guard let type else { return }
-                        Task { if await auth.saveProfile(name: name, type: type, photo: photo) { dismiss() } }
+                        Task { if await auth.saveProfile(name: name, type: type, stance: type == .surfer ? stance : nil, photo: photo) { dismiss() } }
                     } label: {
                         if auth.isLoading { ProgressView().tint(.white) } else { Text("Save changes") }
                     }.buttonStyle(ForecastPrimaryButton())
-                        .disabled(type == nil || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || auth.isLoading || photoLoading)
+                        .disabled(type == nil || (type == .surfer && stance == nil) || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || name.count > 80 || auth.isLoading || photoLoading)
                 }.padding(20).frame(maxWidth: 620).frame(maxWidth: .infinity)
             }.background(SurflyTheme.background).foregroundStyle(SurflyTheme.darkSlate)
                 .navigationTitle("Edit profile").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(auth.isLoading) } }
                 .onAppear {
                     guard !initialized else { return }
-                    name = auth.currentUserName; type = auth.accountType; photo = auth.photoData; initialized = true
+                    name = auth.currentUserName; type = auth.accountType; stance = auth.surfStance; photo = auth.photoData; initialized = true
                     auth.errorMessage = nil
                 }
                 .task(id: selectedPhoto) {

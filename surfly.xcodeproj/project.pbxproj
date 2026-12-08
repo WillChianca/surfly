@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1753A13E30BE016B00110E50 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A13D30BE016B00110E50 /* FirebaseAILogic */; };
+		81C756674695482997731293 /* MediaPipeTasksVision in Frameworks */ = {isa = PBXBuildFile; productRef = CC5646688B19495499217C1C /* MediaPipeTasksVision */; };
 		1753A14030BE016B00110E50 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A13F30BE016B00110E50 /* FirebaseAppCheck */; };
 		1753A14230BE016B00110E50 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14130BE016B00110E50 /* FirebaseAuth */; };
 		1753A14430BE016B00110E50 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14330BE016B00110E50 /* FirebaseCore */; };
@@ -65,6 +66,7 @@
 				1753A14430BE016B00110E50 /* FirebaseCore in Frameworks */,
 				1753A14630BE016B00110E50 /* FirebaseFirestore in Frameworks */,
 				1753A13E30BE016B00110E50 /* FirebaseAILogic in Frameworks */,
+				81C756674695482997731293 /* MediaPipeTasksVision in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -130,6 +132,7 @@
 				1753A14130BE016B00110E50 /* FirebaseAuth */,
 				1753A14330BE016B00110E50 /* FirebaseCore */,
 				1753A14530BE016B00110E50 /* FirebaseFirestore */,
+				CC5646688B19495499217C1C /* MediaPipeTasksVision */,
 			);
 			productName = surfly;
 			productReference = BEB8C3ED308F0296005A963C /* surfly.app */;
@@ -215,6 +218,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				FB4F437A3C3E41AAACEFCBA5 /* XCRemoteSwiftPackageReference "mediapipe" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = BEB8C3EE308F0296005A963C /* Products */;
@@ -422,6 +426,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Surfly records a short surf take-off video so MediaPipe can analyze body landmarks on this iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -459,6 +464,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Surfly records a short surf take-off video so MediaPipe can analyze body landmarks on this iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -605,6 +611,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		FB4F437A3C3E41AAACEFCBA5 /* XCRemoteSwiftPackageReference "mediapipe" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google-ai-edge/mediapipe";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.3.0;
+			};
+		};
 		1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
@@ -616,6 +630,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		CC5646688B19495499217C1C /* MediaPipeTasksVision */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FB4F437A3C3E41AAACEFCBA5 /* XCRemoteSwiftPackageReference "mediapipe" */;
+			productName = MediaPipeTasksVision;
+		};
 		1753A13D30BE016B00110E50 /* FirebaseAILogic */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;

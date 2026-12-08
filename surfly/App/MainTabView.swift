@@ -38,11 +38,11 @@ struct MainTabView: View {
             // TAB 3: Pose Coach (Câmara IA) - Requer Autenticação
             AuthGateView(
                 featureTitle: "AI Pose Coach",
-                featureDescription: "Inicia sessão para gravar o teu pop-up, analisar os 33 pontos biomecânicos do teu corpo e receber feedback em tempo real.",
+                featureDescription: "Inicia sessão para analisar o teu pop-up de perfil com MediaPipe e receber feedback sobre os movimentos visíveis.",
                 iconName: "figure.surfing",
                 onLoginRedirectToHome: { selectedTab = .forecast }
             ) {
-                Text("AI Pose Coach Camera")
+                PoseCoachView()
             }
             .tabItem {
                 Label("Coach", systemImage: "figure.surfing")

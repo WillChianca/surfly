@@ -12,6 +12,7 @@ class AuthViewModel: ObservableObject {
     @Published var isLoading = false
     @Published private(set) var userID: String?
     @Published private(set) var accountType: AccountType?
+    @Published private(set) var surfStance: SurfStance?
     @Published private(set) var photoData: Data?
     @Published private(set) var profileLoading = false
     @Published private(set) var profileReady = false
@@ -41,7 +42,7 @@ class AuthViewModel: ObservableObject {
         currentUserEmail = user?.email
         currentUserName = user?.displayName ?? user?.email?.components(separatedBy: "@").first?.capitalized ?? "Surfista"
         if changed || user == nil {
-            accountType = nil; photoData = nil; profileMessage = nil; profileReady = false; profileLoading = false
+            accountType = nil; surfStance = nil; photoData = nil; profileMessage = nil; profileReady = false; profileLoading = false
         }
         profileTask?.cancel()
         profileRevision = UUID()
@@ -60,9 +61,10 @@ class AuthViewModel: ObservableObject {
             if let profile {
                 if !profile.name.isEmpty { currentUserName = profile.name }
                 accountType = profile.accountType
+                surfStance = profile.surfStance
                 photoData = profile.photo
             }
-            profileMessage = accountType == nil ? "Complete your profile by choosing Surfer or Surf school." : nil
+            profileMessage = profileCompletionMessage
             profileReady = true
         } catch {
             guard !Task.isCancelled, userID == uid, revision == profileRevision else { return }
@@ -83,12 +85,13 @@ class AuthViewModel: ObservableObject {
     }
 
     /// Success means both the Auth account AND its selected type were persisted remotely.
-    func register(name: String, email: String, password: String, confirmPassword: String, type: AccountType) async -> Bool {
+    func register(name: String, email: String, password: String, confirmPassword: String, type: AccountType, stance: SurfStance?) async -> Bool {
         errorMessage = nil
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 80, !email.isEmpty else { errorMessage = "Preenche o nome (até 80 caracteres) e email."; return false }
         guard password == confirmPassword, password.count >= 6 else { errorMessage = "As palavras-passe devem coincidir e ter pelo menos 6 caracteres."; return false }
+        guard type != .surfer || stance != nil else { errorMessage = "Escolhe Regular ou Goofy para o teu perfil de surfista."; return false }
         isLoading = true
         registering = true
         defer { isLoading = false; registering = false }
@@ -104,10 +107,11 @@ class AuthViewModel: ObservableObject {
             let change = user.createProfileChangeRequest()
             change.displayName = name
             try await change.commitChanges()
-            try await profiles.save(uid: user.uid, name: name, type: type, photo: nil, creating: true)
+            try await profiles.save(uid: user.uid, name: name, type: type, stance: stance, photo: nil, creating: true)
             pendingRegistrationUID = nil
             apply(user)
             accountType = type
+            surfStance = stance
             return true
         } catch {
             errorMessage = pendingRegistrationUID == nil ? error.localizedDescription
@@ -116,8 +120,9 @@ class AuthViewModel: ObservableObject {
         }
     }
 
-    func saveProfile(name: String, type: AccountType, photo: Data?) async -> Bool {
+    func saveProfile(name: String, type: AccountType, stance: SurfStance?, photo: Data?) async -> Bool {
         guard let user = Auth.auth().currentUser, userID == user.uid, !isLoading, profileReady else { return false }
+        guard type != .surfer || stance != nil else { errorMessage = "Escolhe Regular ou Goofy para o teu perfil de surfista."; return false }
         isLoading = true
         errorMessage = nil
         profileTask?.cancel()
@@ -126,18 +131,36 @@ class AuthViewModel: ObservableObject {
         defer { isLoading = false }
         do {
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            try await profiles.save(uid: user.uid, name: trimmed, type: type, photo: photo)
+            try await profiles.save(uid: user.uid, name: trimmed, type: type, stance: stance, photo: photo)
             guard userID == user.uid else { return false }
             currentUserName = trimmed
             accountType = type
+            surfStance = stance
             photoData = photo
-            profileMessage = nil
+            profileMessage = profileCompletionMessage
             let change = user.createProfileChangeRequest()
             change.displayName = trimmed
             do { try await change.commitChanges() }
             catch { profileMessage = "Profile saved. The sign-in display name will refresh on a later update." }
             return true
         } catch { errorMessage = "Could not save your cloud profile. Your changes have not been confirmed. Please retry."; return false }
+    }
+
+    func saveSurfStance(_ stance: SurfStance) async -> Bool {
+        guard let user = Auth.auth().currentUser, userID == user.uid, !isLoading, profileReady else { return false }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            try await profiles.save(uid: user.uid, name: currentUserName, type: accountType, stance: stance, photo: photoData)
+            guard userID == user.uid else { return false }
+            surfStance = stance
+            profileMessage = profileCompletionMessage
+            return true
+        } catch {
+            errorMessage = "Could not save your surf stance. Please retry."
+            return false
+        }
     }
 
     func signOut() {
@@ -152,5 +175,11 @@ class AuthViewModel: ObservableObject {
     var userInitials: String {
         let parts = currentUserName.split(separator: " ")
         return parts.count >= 2 ? "\(parts[0].prefix(1))\(parts[1].prefix(1))".uppercased() : String(currentUserName.prefix(2)).uppercased()
+    }
+
+    private var profileCompletionMessage: String? {
+        if accountType == nil { return "Complete your profile by choosing Surfer or Surf school." }
+        if accountType == .surfer && surfStance == nil { return "Choose Regular or Goofy to use AI Pose Coach." }
+        return nil
     }
 }

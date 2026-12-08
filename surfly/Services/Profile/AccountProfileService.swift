@@ -12,14 +12,16 @@ final class AccountProfileService {
         guard let data = snapshot.data() else { return nil }
         return AccountProfile(name: data["displayName"] as? String ?? "",
                               accountType: (data["accountType"] as? String).flatMap(AccountType.init(rawValue:)),
+                              surfStance: (data["surfStance"] as? String).flatMap(SurfStance.init(rawValue:)),
                               photo: data["photoJPEG"] as? Data)
     }
 
-    func save(uid: String, name: String, type: AccountType?, photo: Data?, creating: Bool = false) async throws {
+    func save(uid: String, name: String, type: AccountType?, stance: SurfStance?, photo: Data?, creating: Bool = false) async throws {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 80, (photo?.count ?? 0) <= 180_000 else { throw ProfileError.invalid }
         var fields: [String: Any] = ["displayName": trimmed, "updatedAt": FieldValue.serverTimestamp(),
                                      "accountType": type.map { $0.rawValue as Any } ?? NSNull(),
+                                     "surfStance": stance.map { $0.rawValue as Any } ?? NSNull(),
                                      "photoJPEG": photo.map { $0 as Any } ?? NSNull()]
         if creating { fields["createdAt"] = FieldValue.serverTimestamp() }
         try await users.document(uid).setData(fields, merge: true)
