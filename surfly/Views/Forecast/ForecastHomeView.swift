@@ -118,7 +118,7 @@ struct ForecastHomeView: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            Image(systemName: "water.waves").font(.title2).foregroundStyle(SurflyTheme.forecastTeal)
+            SurflyBrandMark(size: 40)
             Button { showBeaches = true } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Label(selection.followsLocation && location.location != nil ? "Closest beach found" : "Selected beach", systemImage: "location.fill")

@@ -142,7 +142,7 @@ struct PoseLandmarkOverlay: View {
 
     private func color(for region: PoseRegion) -> Color {
         guard !regionStatuses.isEmpty else { return .cyan }
-        switch regionStatuses[region] ?? .unavailable {
+        return switch regionStatuses[region] ?? .unavailable {
         case .good: .green
         case .improve: .yellow
         case .poor: .red

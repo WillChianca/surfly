@@ -63,12 +63,25 @@ class AuthViewModel: ObservableObject {
                 accountType = profile.accountType
                 surfStance = profile.surfStance
                 photoData = profile.photo
+            } else {
+                // Firebase Authentication users created outside the app (for example in
+                // the console) do not get a Firestore document automatically. Create a
+                // minimal private profile on first sign-in so they can finish it in-app.
+                let fallbackName = currentUserName.trimmingCharacters(in: .whitespacesAndNewlines)
+                let profileName = String((fallbackName.isEmpty ? "Surfista" : fallbackName).prefix(80))
+                try await profiles.save(uid: uid, name: profileName, type: nil, stance: nil,
+                                        photo: nil, creating: true)
+                guard !Task.isCancelled, userID == uid, revision == profileRevision else { return }
+                currentUserName = profileName
+                accountType = nil
+                surfStance = nil
+                photoData = nil
             }
             profileMessage = profileCompletionMessage
             profileReady = true
         } catch {
             guard !Task.isCancelled, userID == uid, revision == profileRevision else { return }
-            profileMessage = "Your cloud profile could not be loaded. Check your connection and retry."
+            profileMessage = "Your cloud profile could not be loaded or created. Check Firestore rules, App Check, and your connection, then retry."
         }
     }
 

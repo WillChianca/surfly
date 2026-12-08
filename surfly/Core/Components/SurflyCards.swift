@@ -17,12 +17,27 @@ struct SurflyPageHeader: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 5) {
-                Text(eyebrow.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(SurflyTheme.forecastTeal)
+                HStack(spacing: 7) {
+                    SurflyBrandMark(size: 22)
+                    Text(eyebrow.uppercased()).font(.caption2.weight(.bold)).foregroundStyle(SurflyTheme.forecastTeal)
+                }
                 Text(title).font(.largeTitle.weight(.bold)).foregroundStyle(SurflyTheme.darkSlate)
             }
             Spacer(minLength: 8)
             ProfileButton()
         }
+    }
+}
+
+struct SurflyBrandMark: View {
+    let size: CGFloat
+
+    var body: some View {
+        Image("SurflyLogo")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 

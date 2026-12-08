@@ -2,6 +2,7 @@
   "images" : [
     {
       "idiom" : "universal",
+      "filename" : "SurflyAppIcon.png",
       "platform" : "ios",
       "size" : "1024x1024"
     },

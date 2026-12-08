@@ -21,9 +21,7 @@ struct LoginView: View {
                                 .fill(SurflyTheme.softMint)
                                 .frame(width: 84, height: 84)
                             
-                            Image(systemName: "water.waves")
-                                .font(.system(size: 36, weight: .semibold))
-                                .foregroundColor(SurflyTheme.primaryTeal)
+                            SurflyBrandMark(size: 66)
                         }
                         
                         Text("Bem-vindo ao Surfly")

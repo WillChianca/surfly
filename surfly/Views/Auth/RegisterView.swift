@@ -16,14 +16,19 @@ struct RegisterView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("CREATE ACCOUNT")
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(SurflyTheme.primaryTeal)
-                    
-                    Text("Começa a tua jornada no surf")
-                        .font(.system(size: 26, weight: .bold))
-                        .foregroundColor(SurflyTheme.darkSlate)
+                HStack(spacing: 14) {
+                    SurflyBrandMark(size: 58)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("CREATE ACCOUNT")
+                            .font(.caption.weight(.bold))
+                            .foregroundColor(SurflyTheme.primaryTeal)
+
+                        Text("Começa a tua jornada no surf")
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundColor(SurflyTheme.darkSlate)
+                    }
+                    Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 12)

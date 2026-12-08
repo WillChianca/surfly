@@ -446,7 +446,7 @@ struct PoseCoachView: View {
             }
             guard !frames.isEmpty else { throw PoseCoachError.noUsableFrames }
             previewFrames = frames
-            player?.seek(to: .zero)
+            await player?.seek(to: .zero)
             stage = .review
         } catch {
             if let candidateURL, videoURL != candidateURL { PoseVideoStore.remove(candidateURL) }
@@ -459,7 +459,7 @@ struct PoseCoachView: View {
         guard let videoURL, let stance, trimEnd > trimStart else { return }
         player?.pause()
         isPlayingPreview = false
-        player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
+        await player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
         stage = .analyzing
         progress = 0
         progressMessage = "A detetar o movimento no iPhone…"
