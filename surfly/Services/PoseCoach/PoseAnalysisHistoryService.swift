@@ -3,7 +3,7 @@ import SwiftData
 
 @MainActor
 final class PoseAnalysisHistoryService {
-    static let algorithmVersion = "pose-rubric-1"
+    static let algorithmVersion = PoseScoringService.algorithmVersion
     private static var deletionRevision: [String: Int] = [:]
     private let context: ModelContext
 

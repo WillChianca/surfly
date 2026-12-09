@@ -94,9 +94,72 @@ final class JourneyTests: XCTestCase {
         XCTAssertNil(saved.first?.estimatedScore)
         XCTAssertEqual(saved.first?.coachingFeedback, "Keep practising.")
         XCTAssertEqual(saved.first?.checks.count, result.checks.count)
+        XCTAssertNil(saved.first?.bestFrameScore)
+
+        let scoredRecord = try PoseAnalysisRecord(id: UUID(), ownerID: "owner-a", completedAt: now,
+                                                  estimatedScore: 65, stance: .regular,
+                                                  checks: result.checks, regionalStatuses: result.regionStatuses,
+                                                  usableFrameRatio: 1, coachingFeedback: "Keep practising.",
+                                                  feedbackSource: "local", videoDuration: 12, clipDuration: 10,
+                                                  algorithmVersion: PoseScoringService.algorithmVersion,
+                                                  bestFrameScore: 100, bestFrameOffsetSeconds: 3.2,
+                                                  assessedFrameCount: 50)
+        try history.save(scoredRecord, expectedRevision: revision)
+        let persisted = try XCTUnwrap(reader.fetch(descriptor).first { $0.id == scoredRecord.id })
+        XCTAssertEqual(persisted.bestFrameScore, 100)
+        XCTAssertEqual(persisted.bestFrameOffsetSeconds, 3.2)
+        XCTAssertEqual(persisted.assessedFrameCount, 50)
 
         try history.deleteAll(ownerID: "owner-a")
         XCTAssertTrue(try reader.fetch(descriptor).isEmpty)
+    }
+
+    func testPoseScoringUsesWholeClipAndFindsMiddleBestFrame() {
+        func frame(at time: Double, goodStance: Bool) -> PoseVideoFrame {
+            let point = PoseLandmarkPoint(x: 0.5, y: 0.5, z: 0, visibility: 1, presence: 1)
+            var landmarks = Array(repeating: point, count: 33)
+            func set(_ index: Int, _ x: Double, _ y: Double) {
+                landmarks[index] = PoseLandmarkPoint(x: x, y: y, z: 0, visibility: 1, presence: 1)
+            }
+            let shoulderX = goodStance ? 0.55 : 0.25
+            set(11, shoulderX - 0.05, 0.2)
+            set(12, shoulderX + 0.05, 0.2)
+            set(23, 0.5, 0.5)
+            set(24, 0.6, 0.5)
+            set(25, 0.6, 0.65)
+            set(26, 0.7, 0.65)
+            set(27, goodStance ? 0.5 : 0.7, 0.8)
+            set(28, goodStance ? 0.6 : 0.8, 0.8)
+            set(15, 0.3, goodStance ? 0.2 : 0.8)
+            set(16, 0.8, goodStance ? 0.2 : 0.8)
+            return PoseVideoFrame(timeSeconds: time, imageWidth: 720, imageHeight: 720, landmarks: landmarks)
+        }
+
+        let frames = (0..<50).map { index in
+            frame(at: Double(index) * 0.2, goodStance: (12..<35).contains(index))
+        }
+        let result = PoseScoringService().analyze(frames: frames, stance: .regular)
+        XCTAssertEqual(result.assessedFrameCount, 50)
+        XCTAssertNotNil(result.score)
+        XCTAssertNotNil(result.bestFrameScore)
+        XCTAssertTrue((2.4...7.0).contains(result.bestFrameTimeSeconds ?? -1))
+        XCTAssertGreaterThan(result.bestFrameScore ?? 0, result.score ?? 0)
+
+        let improvedEnding = (0..<50).map { index in
+            frame(at: Double(index) * 0.2, goodStance: index >= 12)
+        }
+        let improved = PoseScoringService().analyze(frames: improvedEnding, stance: .regular)
+        XCTAssertGreaterThan(improved.score ?? 0, result.score ?? 0)
+
+        let obscured = frames.enumerated().map { index, frame in
+            index.isMultiple(of: 2) ? frame : PoseVideoFrame(timeSeconds: frame.timeSeconds,
+                                                               imageWidth: frame.imageWidth,
+                                                               imageHeight: frame.imageHeight,
+                                                               landmarks: [])
+        }
+        let insufficient = PoseScoringService().analyze(frames: obscured, stance: .regular)
+        XCTAssertNil(insufficient.score)
+        XCTAssertEqual(insufficient.usableFrameRatio, 0.5)
     }
 
     func testLocationRejectsStaleInvalidAndInaccurateFixes() {

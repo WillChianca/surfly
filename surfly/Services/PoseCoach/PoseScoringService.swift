@@ -1,7 +1,7 @@
 import Foundation
 
 struct PoseScoringService {
-    static let algorithmVersion = "pose-rubric-1"
+    static let algorithmVersion = "pose-rubric-2"
     private static let requiredLandmarks = [11, 12, 23, 24, 25, 26, 27, 28]
 
     func analyze(frames: [PoseVideoFrame], stance: SurfStance) -> PoseAnalysisResult {
@@ -15,17 +15,51 @@ struct PoseScoringService {
                 score: nil,
                 checks: Self.unavailableChecks,
                 regionStatuses: Dictionary(uniqueKeysWithValues: PoseRegion.allCases.map { ($0, .unavailable) }),
-                usableFrameRatio: ratio
+                usableFrameRatio: ratio,
+                bestFrameScore: nil,
+                bestFrameTimeSeconds: nil,
+                assessedFrameCount: visibleFrames.count
             )
         }
 
         let ordered = visibleFrames.sorted { $0.timeSeconds < $1.timeSeconds }
-        let start = ordered.first!
-        let finishStartIndex = max(0, ordered.count - max(4, ordered.count / 4))
-        let finish = Array(ordered[finishStartIndex...])
-        let startAngle = Self.torsoAngle(in: start)
-        let finalAngle = Self.mean(finish.compactMap(Self.torsoAngle))
-        let riseChange = startAngle - finalAngle
+        let baselineCount = max(2, min(5, ordered.count / 5))
+        let baselineAngle = Self.mean(Array(ordered.prefix(baselineCount)).map(Self.torsoAngle).filter(\.isFinite))
+        var frameScores: [Int] = []
+        var best: (result: PoseAnalysisResult, time: Double)?
+
+        // Score every usable frame with its surrounding ~1 second of movement. This avoids
+        // treating a single noisy pose as a good pop-up and includes the middle of the clip.
+        for index in ordered.indices {
+            let first = max(0, index - 2)
+            let last = min(ordered.count - 1, index + 2)
+            let window = Array(ordered[first...last])
+            guard window.count >= 3,
+                  window.last!.timeSeconds - window.first!.timeSeconds <= 1.4 else { continue }
+            let candidate = assess(window: window, baselineAngle: baselineAngle, stance: stance)
+            guard let candidateScore = candidate.score else { continue }
+            frameScores.append(candidateScore)
+            if candidateScore > (best?.result.score ?? -1) {
+                best = (candidate, ordered[index].timeSeconds)
+            }
+        }
+
+        guard let best, !frameScores.isEmpty else {
+            return PoseAnalysisResult(score: nil, checks: Self.unavailableChecks,
+                                      regionStatuses: Dictionary(uniqueKeysWithValues: PoseRegion.allCases.map { ($0, .unavailable) }),
+                                      usableFrameRatio: ratio, bestFrameScore: nil,
+                                      bestFrameTimeSeconds: nil, assessedFrameCount: 0)
+        }
+        let clipScore = Int(Self.mean(frameScores.map { Double($0) }).rounded())
+        return PoseAnalysisResult(score: clipScore, checks: best.result.checks,
+                                  regionStatuses: best.result.regionStatuses, usableFrameRatio: ratio,
+                                  bestFrameScore: best.result.score, bestFrameTimeSeconds: best.time,
+                                  assessedFrameCount: frameScores.count)
+    }
+
+    private func assess(window: [PoseVideoFrame], baselineAngle: Double, stance: SurfStance) -> PoseAnalysisResult {
+        let stanceAngle = Self.mean(window.map(Self.torsoAngle).filter(\.isFinite))
+        let riseChange = baselineAngle - stanceAngle
 
         let rise = Self.check(
             id: "rise",
@@ -40,7 +74,7 @@ struct PoseScoringService {
             poorText: "Very little torso lift is visible in this clip."
         )
 
-        let kneeAngles = finish.compactMap(Self.meanKneeAngle)
+        let kneeAngles = window.compactMap(Self.meanKneeAngle)
         let meanKneeAngle = Self.mean(kneeAngles)
         let kneeStatus: PoseTrafficLight = {
             guard !kneeAngles.isEmpty else { return .unavailable }
@@ -52,16 +86,16 @@ struct PoseScoringService {
             id: "knees",
             title: "Knee bend",
             detail: Self.detail(for: kneeStatus,
-                                good: "You keep your knees bent in your final stance.",
+                                good: "You keep your knees bent in this part of your stance.",
                                 improve: "Try relaxing your knees a little as you settle into your stance.",
-                                poor: "Your knees look too straight or too deeply bent in your final stance.",
+                                poor: "Your knees look too straight or too deeply bent in this moment.",
                                 unavailable: "Your knees weren’t visible enough to assess."),
             status: kneeStatus,
             region: .legs
         )
 
-        let finalTorsoAngle = Self.mean(finish.compactMap(Self.torsoAngle))
-        let hipDrift = Self.hipDrift(in: finish)
+        let finalTorsoAngle = stanceAngle
+        let hipDrift = Self.hipDrift(in: window)
         let balanceStatus: PoseTrafficLight = {
             guard finalTorsoAngle.isFinite, hipDrift.isFinite else { return .unavailable }
             if finalTorsoAngle <= 25, hipDrift <= 0.045 { return .good }
@@ -72,15 +106,15 @@ struct PoseScoringService {
             id: "balance",
             title: "Balance in your stance",
             detail: Self.detail(for: balanceStatus,
-                                good: "Your torso and hips stay steady at the end.",
+                                good: "Your torso and hips stay steady around this moment.",
                                 improve: "Try to steady your torso and hips once you stand up.",
-                                poor: "Your torso or hips are still swaying at the end of the clip.",
+                                poor: "Your torso or hips are swaying around this moment.",
                                 unavailable: "Too few body points were visible to assess balance."),
             status: balanceStatus,
             region: .balance
         )
 
-        let armValues = finish.compactMap(Self.armHeightDeviation)
+        let armValues = window.compactMap(Self.armHeightDeviation)
         let armDeviation = Self.mean(armValues)
         let armStatus: PoseTrafficLight = {
             guard armDeviation.isFinite else { return .unavailable }
@@ -101,24 +135,27 @@ struct PoseScoringService {
         )
 
         // Stance is retained as context for coaching. Side-profile landmarks alone cannot prove
-        // which foot is on the board's nose, so the first rubric does not score that claim.
+        // which foot is on the board's nose, so the rubric does not score that claim.
         _ = stance
         let checks = [rise, knees, balance, arms]
         let scored = checks.compactMap { $0.status.points }
-        let score = scored.isEmpty ? nil : Int((Double(scored.reduce(0, +)) / Double(scored.count)).rounded())
+        let score = scored.count >= 3 ? Int((Double(scored.reduce(0, +)) / Double(scored.count)).rounded()) : nil
         var regions: [PoseRegion: PoseTrafficLight] = [:]
         for region in PoseRegion.allCases {
             let statuses = checks.filter { $0.region == region }.map(\.status).filter { $0 != .unavailable }
             regions[region] = Self.worst(statuses)
         }
-        return PoseAnalysisResult(score: score, checks: checks, regionStatuses: regions, usableFrameRatio: ratio)
+        return PoseAnalysisResult(score: score, checks: checks, regionStatuses: regions,
+                                  usableFrameRatio: 1, bestFrameScore: nil,
+                                  bestFrameTimeSeconds: nil, assessedFrameCount: window.count)
     }
 
     private var unavailableResult: PoseAnalysisResult {
         PoseAnalysisResult(score: nil,
                            checks: Self.unavailableChecks,
                            regionStatuses: Dictionary(uniqueKeysWithValues: PoseRegion.allCases.map { ($0, .unavailable) }),
-                           usableFrameRatio: 0)
+                           usableFrameRatio: 0, bestFrameScore: nil,
+                           bestFrameTimeSeconds: nil, assessedFrameCount: 0)
     }
 
     private static let unavailableChecks = [

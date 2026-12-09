@@ -9,7 +9,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.surfly</string>
+	<string>com.maria.surfly</string>
 	<key>PROJECT_ID</key>
 	<string>surfly-1a083</string>
 	<key>STORAGE_BUCKET</key>
@@ -25,6 +25,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:757142149182:ios:66ba83ff6f3e648a95196f</string>
+	<string>1:757142149182:ios:da42084c1c62eb7695196f</string>
 </dict>
 </plist>

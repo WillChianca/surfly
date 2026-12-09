@@ -17,9 +17,15 @@ struct AnalyticsView: View {
         return allPoseAnalyses.filter { $0.ownerID == owner }
     }
     private var scoredAnalyses: [PoseAnalysisRecord] { poseAnalyses.filter { $0.estimatedScore != nil } }
-    private var bestPoseScore: Int? { scoredAnalyses.map { $0.estimatedScore ?? 0 }.max() }
+    private var hasMixedScoringMethods: Bool { Set(poseAnalyses.map(\.algorithmVersion)).count > 1 }
+    private var bestPoseScore: Int? {
+        guard let version = poseAnalyses.first?.algorithmVersion else { return nil }
+        return scoredAnalyses.filter { $0.algorithmVersion == version }
+            .compactMap(\.estimatedScore).max()
+    }
     private var comparableAnalyses: [PoseAnalysisRecord] {
-        guard let latest = scoredAnalyses.first else { return [] }
+        guard let version = poseAnalyses.first?.algorithmVersion,
+              let latest = scoredAnalyses.first(where: { $0.algorithmVersion == version }) else { return [] }
         let movementIDs = Set(latest.checks.filter { $0.status != .unavailable }.map(\.id))
         return scoredAnalyses.filter {
             $0.algorithmVersion == latest.algorithmVersion &&
@@ -131,9 +137,13 @@ struct AnalyticsView: View {
                     .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
             } else {
                 HStack(spacing: 0) {
-                    poseMetric("Latest", value: scoredAnalyses.first?.estimatedScore.map { "\($0)%" } ?? "Unscored")
-                    poseMetric("Best", value: bestPoseScore.map { "\($0)%" } ?? "—")
+                    poseMetric("Latest", value: poseAnalyses.first?.estimatedScore.map { "\($0)%" } ?? "Unscored")
+                    poseMetric(hasMixedScoringMethods ? "Best¹" : "Best", value: bestPoseScore.map { "\($0)%" } ?? "—")
                     poseMetric("Analyses", value: "\(poseAnalyses.count)")
+                }
+                if hasMixedScoringMethods {
+                    Text("¹ Best and chart use one scoring method. Older results stay in your history with their original scores.")
+                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 }
                 if comparableAnalyses.count == 1 {
                     Text("One scored analysis so far. More comparable analyses are needed to show progression.")
@@ -211,6 +221,14 @@ private struct PoseAnalysisDetailView: View {
                     .font(.title3.weight(.semibold))
                 Text("\(record.stance?.title ?? "Stance unavailable") · \(record.clipDuration.formatted(.number.precision(.fractionLength(1))))s analysed of \(record.videoDuration.formatted(.number.precision(.fractionLength(1))))s")
                     .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                if let bestScore = record.bestFrameScore, let offset = record.bestFrameOffsetSeconds {
+                    Text("Best frame · \(bestScore)% at \(offset.formatted(.number.precision(.fractionLength(1))))s into the clip")
+                        .font(.subheadline.weight(.semibold))
+                    if let frameCount = record.assessedFrameCount {
+                        Text("\(frameCount) usable frames assessed")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
+                }
                 Text(record.coachingFeedback).font(.body)
                 Text("Movement assessments").font(.headline)
                 ForEach(record.checks) { check in

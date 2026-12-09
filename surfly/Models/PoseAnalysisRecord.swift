@@ -16,11 +16,15 @@ final class PoseAnalysisRecord {
     var videoDuration: Double
     var clipDuration: Double
     var algorithmVersion: String
+    var bestFrameScore: Int? = nil
+    var bestFrameOffsetSeconds: Double? = nil
+    var assessedFrameCount: Int? = nil
 
     init(id: UUID, ownerID: String, completedAt: Date, estimatedScore: Int?, stance: SurfStance,
          checks: [PoseCheck], regionalStatuses: [PoseRegion: PoseTrafficLight], usableFrameRatio: Double,
          coachingFeedback: String, feedbackSource: String, videoDuration: Double, clipDuration: Double,
-         algorithmVersion: String) throws {
+         algorithmVersion: String, bestFrameScore: Int? = nil, bestFrameOffsetSeconds: Double? = nil,
+         assessedFrameCount: Int? = nil) throws {
         self.id = id
         self.ownerID = ownerID
         self.completedAt = completedAt
@@ -35,6 +39,9 @@ final class PoseAnalysisRecord {
         self.videoDuration = videoDuration
         self.clipDuration = clipDuration
         self.algorithmVersion = algorithmVersion
+        self.bestFrameScore = bestFrameScore
+        self.bestFrameOffsetSeconds = bestFrameOffsetSeconds
+        self.assessedFrameCount = assessedFrameCount
     }
 
     var stance: SurfStance? { SurfStance(rawValue: stanceRawValue) }

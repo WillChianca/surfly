@@ -40,6 +40,7 @@ struct PoseCoachView: View {
     @State private var progressMessage = ""
     @State private var isSavingStance = false
     @State private var isPlayingPreview = false
+    @State private var showingBestFrame = false
     @State private var showCamera = false
     @State private var errorMessage: String?
 
@@ -293,7 +294,7 @@ struct PoseCoachView: View {
                         Label(isPlayingPreview ? "Pause clip" : "Play clip", systemImage: isPlayingPreview ? "pause.fill" : "play.fill")
                     }.buttonStyle(.bordered)
                     if previewLoading { ProgressView("Updating body points…").font(.caption) }
-                    else if previewFrames.isEmpty {
+                    else if !previewFrames.contains(where: { !$0.landmarks.isEmpty }) {
                         Text(previewAttempted ? "No body points for this moment. Choose another section or analyse the clip anyway." : "Finish adjusting the clip to update body points.")
                             .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                     }
@@ -370,7 +371,7 @@ struct PoseCoachView: View {
 
     private var previewOverlayLabel: String {
         if previewLoading { return "Tracking this clip…" }
-        if !previewFrames.isEmpty { return "Body points preview" }
+        if previewFrames.contains(where: { !$0.landmarks.isEmpty }) { return "Body points preview" }
         return previewAttempted ? "Body points unavailable" : "Adjust clip to preview points"
     }
 
@@ -385,11 +386,13 @@ struct PoseCoachView: View {
 
                 if let player {
                     PoseVideoPreview(player: player, frames: analysisFrames,
-                                     regionStatuses: analysis?.regionStatuses ?? [:], isActive: isActive)
+                                     regionStatuses: showingBestFrame ? (analysis?.regionStatuses ?? [:]) : [:],
+                                     isActive: isActive)
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
-                            Label("Green · Good   Yellow · Improve   Red · Review", systemImage: "circle.lefthalf.filled")
+                            Label(showingBestFrame ? "Green · Good   Yellow · Improve   Red · Review" : "Body points across the clip",
+                                  systemImage: "circle.lefthalf.filled")
                                 .font(.caption2.weight(.semibold)).padding(8)
                                 .background(.black.opacity(0.68), in: Capsule()).foregroundStyle(.white)
                                 .padding(10)
@@ -397,18 +400,27 @@ struct PoseCoachView: View {
                     Button {
                         if isPlayingPreview { player.pause(); isPlayingPreview = false }
                         else {
+                            showingBestFrame = false
                             player.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
                             player.play(); isPlayingPreview = true
                         }
                     } label: {
                         Label(isPlayingPreview ? "Pause replay" : "Play analysis", systemImage: isPlayingPreview ? "pause.fill" : "play.fill")
                     }.buttonStyle(.bordered)
+                    if let bestTime = analysis?.bestFrameTimeSeconds {
+                        Button("Show best frame") {
+                            player.pause()
+                            isPlayingPreview = false
+                            showingBestFrame = true
+                            player.seek(to: CMTime(seconds: bestTime, preferredTimescale: 600))
+                        }.buttonStyle(.bordered)
+                    }
                 }
 
                 SurflyCard {
                     HStack(alignment: .center, spacing: 18) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Estimated score").font(.headline)
+                            Text("Estimated clip score").font(.headline)
                             Text("Coaches have yet to validate this scoring method.").font(.caption).foregroundStyle(SurflyTheme.mutedText)
                         }
                         Spacer()
@@ -421,6 +433,12 @@ struct PoseCoachView: View {
                     if analysis?.score == nil {
                         Text("We couldn’t calculate a reliable score. Film from the side with your head, torso and feet in frame.")
                             .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+                    } else if let bestScore = analysis?.bestFrameScore,
+                              let bestTime = analysis?.bestFrameTimeSeconds {
+                        Text("Best frame · \(bestScore)% at \(timeLabel(bestTime - trimStart)) into the clip")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(SurflyTheme.darkSlate)
+                        Text("Clip score averages \(analysis?.assessedFrameCount ?? 0) frame assessments. Each frame score includes nearby movement.")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                     }
                 }
 
@@ -440,7 +458,7 @@ struct PoseCoachView: View {
                     HStack {
                         Text(saveMessage).font(.caption).foregroundStyle(SurflyTheme.mutedText)
                         Spacer()
-                        if analysisOwnerID == auth.userID {
+                        if analysisOwnerID == auth.userID, analysis?.score != nil {
                             Button("Retry") { saveCompletedAnalysis() }
                                 .font(.caption.weight(.semibold))
                         }
@@ -461,8 +479,9 @@ struct PoseCoachView: View {
         .withTabBarClearance()
         .onAppear {
             player?.pause()
-            player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
+            player?.seek(to: CMTime(seconds: analysis?.bestFrameTimeSeconds ?? trimStart, preferredTimescale: 600))
             isPlayingPreview = false
+            showingBestFrame = analysis?.bestFrameTimeSeconds != nil
         }
     }
 
@@ -601,7 +620,7 @@ struct PoseCoachView: View {
                 progress = 0.85
             }
             try Task.checkCancellation()
-            guard !frames.isEmpty else { throw PoseCoachError.noUsableFrames }
+            guard frames.contains(where: { !$0.landmarks.isEmpty }) else { throw PoseCoachError.noUsableFrames }
             analysisFrames = frames
             analysis = scorer.analyze(frames: frames, stance: stance)
             progress = 0.90
@@ -625,6 +644,10 @@ struct PoseCoachView: View {
     private func saveCompletedAnalysis() {
         guard stage == .results, let analysis, let id = completedAnalysisID,
               let owner = analysisOwnerID, owner == auth.userID, let stance = analysisStance else { return }
+        guard analysis.score != nil else {
+            saveMessage = "No reliable score was available, so this clip wasn’t added to history."
+            return
+        }
         do {
             let record = try PoseAnalysisRecord(
                 id: id, ownerID: owner, completedAt: Date(), estimatedScore: analysis.score, stance: stance,
@@ -633,7 +656,10 @@ struct PoseCoachView: View {
                 coachingFeedback: coachNote ?? localFeedback,
                 feedbackSource: coachNote == nil ? "local" : "ai",
                 videoDuration: videoDuration, clipDuration: trimEnd - trimStart,
-                algorithmVersion: PoseScoringService.algorithmVersion
+                algorithmVersion: PoseScoringService.algorithmVersion,
+                bestFrameScore: analysis.bestFrameScore,
+                bestFrameOffsetSeconds: analysis.bestFrameTimeSeconds.map { $0 - trimStart },
+                assessedFrameCount: analysis.assessedFrameCount
             )
             let history = PoseAnalysisHistoryService(container: modelContext.container)
             try history.save(record, expectedRevision: historyRevision)

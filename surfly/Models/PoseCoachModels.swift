@@ -45,4 +45,7 @@ struct PoseAnalysisResult: Hashable, Sendable {
     let checks: [PoseCheck]
     let regionStatuses: [PoseRegion: PoseTrafficLight]
     let usableFrameRatio: Double
+    let bestFrameScore: Int?
+    let bestFrameTimeSeconds: Double?
+    let assessedFrameCount: Int
 }

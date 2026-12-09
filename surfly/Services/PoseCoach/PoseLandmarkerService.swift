@@ -104,6 +104,10 @@ final class PoseLandmarkerService {
                 let relativeMilliseconds = max(0, Int((seconds - startSeconds) * 1_000))
                 let result = try landmarker.detect(videoFrame: mpImage, timestampInMilliseconds: relativeMilliseconds)
                 guard let landmarks = result.landmarks.first, landmarks.count >= 33 else {
+                    frames.append(PoseVideoFrame(timeSeconds: seconds,
+                                                 imageWidth: Double(cgImage.width),
+                                                 imageHeight: Double(cgImage.height),
+                                                 landmarks: []))
                     await progress(Double(index + 1) / Double(timestamps.count))
                     continue
                 }

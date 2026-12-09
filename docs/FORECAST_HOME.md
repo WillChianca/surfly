@@ -58,19 +58,19 @@ Os números do mockup não foram copiados para a app. A Home não tem fixtures m
 
 Documentação: [Marine](https://open-meteo.com/en/docs/marine-weather-api), [Weather](https://open-meteo.com/en/docs), [termos](https://open-meteo.com/en/terms).
 
-### Gemini: integração local preparada; ativação remota por confirmar
+### Gemini: diagnóstico de 9 dezembro 2026
 
-Projeto existente: `surfly-1a083`, app iOS `com.surfly`. Mantém o `GoogleService-Info.plist` existente. SDK: FirebaseAILogic 13.1.1. Modelo configurado: `gemini-3.5-flash-lite`, constante em `SurfAdvisorService` (confirmado na documentação consultada em 2026-11-02).
+Projeto `surfly-1a083`, build iOS `com.maria.surfly`. O `GoogleService-Info.plist` foi substituído pela configuração desse app já existente no Firebase. SDK: FirebaseAILogic 13.1.1. Modelo `gemini-3.5-flash-lite`, suportado pela Gemini Developer API.
 
 Passos concretos na [consola do projeto](https://console.firebase.google.com/project/surfly-1a083/overview):
 
-1. Em AI Logic, iniciar configuração e selecionar Gemini Developer API. O fluxo ativa as APIs necessárias e gere a chave Gemini no serviço; não copiar a chave para Swift/plist.
-2. Verificar o plano/quota já existente. Esta implementação não exige mudar para Blaze nem autoriza faturação nova.
-3. Em App Check, registar `com.surfly` com DeviceCheck para dispositivo/Release. A chave de autenticação Apple/Team ID pertence ao titular da conta e não deve entrar no Git.
-4. No simulador, correr a app e registar o token Debug emitido na consola Xcode em App Check > Manage debug tokens. Não commitar esse token.
-5. Confirmar chamadas Gemini válidas antes de ativar enforcement de App Check. Não alterar enforcement do Firebase Auth como efeito colateral.
+1. A Gemini Developer API já está ativa e o projeto continua no plano Spark.
+2. Para um build **Debug**, obter o token emitido pelo `AppCheckDebugProviderFactory` na consola Xcode e registá-lo em App Check > Apps > `com.maria.surfly` > Gerir tokens de depuração. Em 9 dezembro, essa lista mostrava **Nenhum token registrado** (tal como a lista de `com.surfly`). Não guardar esse token no Git. Segundo a documentação da Firebase AI Logic, o fornecedor de produção não precisa de ser registado para testes locais com o fornecedor Debug.
+3. Para **Release**, registar `com.maria.surfly` com App Attest (Apple Team ID do build) ou DeviceCheck (chave privada P8, ID da chave e Team ID). Em 9 dezembro, ambos os apps iOS apareciam como **Não registrado**.
+4. Para Release com App Attest, ativar a capability e o entitlement de App Attest na assinatura Apple. Os entitlements atuais do projeto estão vazios; o fornecedor Release não pode ser validado apenas com o registo no Firebase. Se a assinatura Apple não suportar App Attest, configurar DeviceCheck com as credenciais Apple.
+5. Testar uma chamada do Advisor no iPhone. A Firebase AI Logic já apresenta App Check **Básico: aplicado**; não desativar essa proteção para contornar o erro.
 
-Estado: a consola foi aberta no navegador ligado e redirecionou para o início de sessão Google; não havia sessão autenticada. Não foi ativado nenhum serviço remoto. A conclusão depende de acesso à conta e, para DeviceCheck, às credenciais Apple. O advisor mostra erro e sugestão local identificada se o serviço estiver desativado, a quota se esgotar, a rede falhar ou a resposta não passar a validação.
+Estado: a sessão autenticada do Firebase confirmou a ausência de tokens Debug e de fornecedores de produção. A configuração local do app foi corrigida, mas o token Debug depende da instalação do utilizador; a configuração Release depende das credenciais Apple. O Advisor continua a mostrar uma sugestão local e um erro quando o pedido Gemini falha.
 
 A IA recebe nome da praia e parâmetros das janelas candidatas, sem GPS do utilizador, email, notas ou calendário. Só devolve IDs de horários fornecidos e a lista de equipamento permitida para a janela. Não há texto livre nem números gerados pela IA na UI. A comparação de praias é calculada localmente; a IA recebe o resultado verificado, não decide uma praia arbitrária.
 
