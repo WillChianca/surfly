@@ -102,7 +102,7 @@ struct PoseLandmarkOverlay: View {
                         path.addLine(to: b)
                         context.stroke(path, with: .color(color(for: region)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     }
-                    for (index, point) in frame.landmarks.enumerated() where point.visibility >= 0.30 {
+                    for (index, _) in frame.landmarks.enumerated() {
                         guard let center = location(index, in: frame, rect: canvasRect) else { continue }
                         let dot = CGRect(x: center.x - 4, y: center.y - 4, width: 8, height: 8)
                         context.fill(Path(ellipseIn: dot), with: .color(color(for: region(for: index))))
@@ -128,6 +128,8 @@ struct PoseLandmarkOverlay: View {
     private func location(_ index: Int, in frame: PoseVideoFrame, rect: CGRect) -> CGPoint? {
         guard frame.landmarks.indices.contains(index) else { return nil }
         let landmark = frame.landmarks[index]
+        guard min(landmark.visibility, landmark.presence) >= 0.6,
+              (0...1).contains(landmark.x), (0...1).contains(landmark.y) else { return nil }
         return CGPoint(x: rect.minX + CGFloat(landmark.x) * rect.width,
                        y: rect.minY + CGFloat(landmark.y) * rect.height)
     }

@@ -277,37 +277,43 @@ struct PoseCoachView: View {
                 }
 
                 SurflyCard {
+                    Text("Choose your clip").font(.headline).foregroundStyle(SurflyTheme.darkSlate)
+                    Text("Pick where the pop-up begins, then choose up to 10 seconds to analyse.")
+                        .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
                     HStack {
-                        Text("Start").font(.subheadline.weight(.semibold))
+                        Text("Start at").font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text(timeLabel(trimStart)).monospacedDigit().foregroundStyle(SurflyTheme.mutedText)
+                        Text(timeLabel(trimStart)).font(.subheadline.monospacedDigit()).foregroundStyle(SurflyTheme.darkSlate)
                     }
                     Slider(value: $trimStart, in: startRange) { editing in
                         if editing { player?.pause(); isPlayingPreview = false }
                     }
                     .tint(SurflyTheme.forecastTeal)
-                    .onChange(of: trimStart) { _, value in
-                        let latestEnd = min(videoDuration, value + PoseVideoStore.maximumAnalysisDuration)
-                        if trimEnd > latestEnd { trimEnd = latestEnd }
-                        if trimEnd <= value { trimEnd = min(videoDuration, value + 0.25) }
+                    .accessibilityLabel("Clip start time")
+                    .onChange(of: trimStart) { oldValue, value in
+                        let previousLength = max(0.25, trimEnd - oldValue)
+                        trimEnd = min(videoDuration, value + min(previousLength, PoseVideoStore.maximumAnalysisDuration))
+                        if !isPlayingPreview {
+                            player?.seek(to: CMTime(seconds: value, preferredTimescale: 600))
+                        }
                     }
                     HStack {
-                        Text("End").font(.subheadline.weight(.semibold))
+                        Text("Analyse for").font(.subheadline.weight(.semibold))
                         Spacer()
-                        Text(timeLabel(trimEnd)).monospacedDigit().foregroundStyle(SurflyTheme.mutedText)
+                        Text(timeLabel(max(0, trimEnd - trimStart))).font(.subheadline.monospacedDigit()).foregroundStyle(SurflyTheme.darkSlate)
                     }
                     Slider(value: $trimEnd, in: endRange) { editing in
                         if editing { player?.pause(); isPlayingPreview = false }
                     }
                     .tint(SurflyTheme.forecastTeal)
-                    HStack {
-                        Text("Clip length").font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                        Spacer()
-                        Text(timeLabel(max(0, trimEnd - trimStart))).font(.caption.weight(.semibold))
-                    }
+                    .accessibilityLabel("Clip duration")
+                    .accessibilityValue(timeLabel(max(0, trimEnd - trimStart)))
+                    Text("Your selected moment: \(timeLabel(trimStart)) – \(timeLabel(trimEnd))")
+                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 }
 
                 Button {
+                    saveTask?.cancel()
                     saveTask = Task { await startAnalysis() }
                 } label: {
                     Label("Analyse clip", systemImage: "sparkles")
@@ -495,7 +501,6 @@ struct PoseCoachView: View {
 
     private func startAnalysis() async {
         guard let videoURL, let stance, trimEnd > trimStart else { return }
-        saveTask?.cancel()
         completedAnalysisID = UUID()
         analysisOwnerID = auth.userID
         historyRevision = auth.userID.map(PoseAnalysisHistoryService.revision(for:)) ?? 0
@@ -503,11 +508,12 @@ struct PoseCoachView: View {
         saveMessage = nil
         player?.pause()
         isPlayingPreview = false
-        await player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
         stage = .analyzing
         progress = 0
         progressMessage = "Tracking movement on this iPhone…"
         do {
+            await player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
+            try Task.checkCancellation()
             let frames = try await landmarker.detectFrames(videoURL: videoURL, from: trimStart, through: trimEnd,
                                                            interval: 0.2) { value in
                 progress = value * 0.85
