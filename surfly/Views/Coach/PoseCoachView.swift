@@ -3,10 +3,12 @@ import AVKit
 import Combine
 import PhotosUI
 import SwiftUI
+import SwiftData
 import UniformTypeIdentifiers
 
 struct PoseCoachView: View {
     @EnvironmentObject private var auth: AuthViewModel
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var stage: Stage = .tutorial
     @State private var stance: SurfStance?
@@ -18,6 +20,12 @@ struct PoseCoachView: View {
     @State private var analysisFrames: [PoseVideoFrame] = []
     @State private var analysis: PoseAnalysisResult?
     @State private var coachNote: String?
+    @State private var completedAnalysisID: UUID?
+    @State private var analysisOwnerID: String?
+    @State private var historyRevision = 0
+    @State private var analysisStance: SurfStance?
+    @State private var saveMessage: String?
+    @State private var saveTask: Task<Void, Never>?
     @State private var trimStart: Double = 0
     @State private var trimEnd: Double = 0
     @State private var progress = 0.0
@@ -78,6 +86,10 @@ struct PoseCoachView: View {
             .onChange(of: auth.surfStance) { _, value in
                 if stance == nil { stance = value }
             }
+            .onChange(of: auth.userID) { _, _ in
+                saveTask?.cancel()
+                resetForNewVideo()
+            }
             .onReceive(clock) { _ in
                 guard isPlayingPreview, let player else { return }
                 let current = player.currentTime().seconds
@@ -87,7 +99,10 @@ struct PoseCoachView: View {
                     isPlayingPreview = false
                 }
             }
-            .onDisappear { player?.pause() }
+            .onDisappear {
+                player?.pause()
+                if stage == .analyzing || stage == .preparing { saveTask?.cancel() }
+            }
             .alert("Couldn’t prepare the video", isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
@@ -289,7 +304,7 @@ struct PoseCoachView: View {
                 }
 
                 Button {
-                    Task { await startAnalysis() }
+                    saveTask = Task { await startAnalysis() }
                 } label: {
                     Label("Analyse clip", systemImage: "sparkles")
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
@@ -379,6 +394,17 @@ struct PoseCoachView: View {
                     checkCard(check)
                 }
 
+                if let saveMessage {
+                    HStack {
+                        Text(saveMessage).font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                        Spacer()
+                        if analysisOwnerID == auth.userID {
+                            Button("Retry") { saveCompletedAnalysis() }
+                                .font(.caption.weight(.semibold))
+                        }
+                    }
+                }
+
                 Button {
                     resetForNewVideo()
                 } label: {
@@ -465,6 +491,12 @@ struct PoseCoachView: View {
 
     private func startAnalysis() async {
         guard let videoURL, let stance, trimEnd > trimStart else { return }
+        saveTask?.cancel()
+        completedAnalysisID = UUID()
+        analysisOwnerID = auth.userID
+        historyRevision = auth.userID.map(PoseAnalysisHistoryService.revision(for:)) ?? 0
+        analysisStance = stance
+        saveMessage = nil
         player?.pause()
         isPlayingPreview = false
         await player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
@@ -476,17 +508,46 @@ struct PoseCoachView: View {
                                                            interval: 0.2) { value in
                 progress = value * 0.85
             }
+            try Task.checkCancellation()
             guard !frames.isEmpty else { throw PoseCoachError.noUsableFrames }
             analysisFrames = frames
             analysis = scorer.analyze(frames: frames, stance: stance)
             progress = 0.90
             progressMessage = "Preparing feedback from your movement…"
             coachNote = await feedback.coachingNote(frames: frames, stance: stance)
+            try Task.checkCancellation()
+            guard auth.userID == analysisOwnerID else { throw CancellationError() }
             progress = 1
             stage = .results
+            saveCompletedAnalysis()
         } catch {
+            if error is CancellationError {
+                if stage == .analyzing { stage = .review }
+                return
+            }
             stage = .review
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func saveCompletedAnalysis() {
+        guard stage == .results, let analysis, let id = completedAnalysisID,
+              let owner = analysisOwnerID, owner == auth.userID, let stance = analysisStance else { return }
+        do {
+            let record = try PoseAnalysisRecord(
+                id: id, ownerID: owner, completedAt: Date(), estimatedScore: analysis.score, stance: stance,
+                checks: analysis.checks, regionalStatuses: analysis.regionStatuses,
+                usableFrameRatio: analysis.usableFrameRatio,
+                coachingFeedback: coachNote ?? localFeedback,
+                feedbackSource: coachNote == nil ? "local" : "ai",
+                videoDuration: videoDuration, clipDuration: trimEnd - trimStart,
+                algorithmVersion: PoseScoringService.algorithmVersion
+            )
+            let history = PoseAnalysisHistoryService(container: modelContext.container)
+            try history.save(record, expectedRevision: historyRevision)
+            saveMessage = nil
+        } catch {
+            saveMessage = "Analysis is ready, but couldn’t be saved to history."
         }
     }
 
@@ -501,6 +562,7 @@ struct PoseCoachView: View {
     }
 
     private func returnToTutorial() {
+        saveTask?.cancel()
         player?.pause()
         isPlayingPreview = false
         if stage == .results || stage == .preparing { resetForNewVideo() }
@@ -508,6 +570,7 @@ struct PoseCoachView: View {
     }
 
     private func clearCurrentVideo(keeping keep: URL?) {
+        saveTask?.cancel()
         player?.pause()
         isPlayingPreview = false
         if let videoURL, videoURL != keep { PoseVideoStore.remove(videoURL) }

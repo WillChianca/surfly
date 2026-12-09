@@ -45,7 +45,7 @@ struct LessonDetailView: View {
                         }
                     }
                     SurflyCard {
-                        Label("Gear Checklist", systemImage: "sparkles").font(.headline)
+                        Label("Gear Checklist", systemImage: "checklist").font(.headline)
                         if let fetched = lesson.forecastFetchedAt {
                             Text("Based on forecast retrieved \(fetched.formatted(date: .abbreviated, time: .shortened)). Refresh before your lesson.")
                                 .font(.caption).foregroundStyle(SurflyTheme.mutedText)

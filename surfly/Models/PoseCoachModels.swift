@@ -15,11 +15,11 @@ struct PoseVideoFrame: Codable, Hashable, Sendable {
     let landmarks: [PoseLandmarkPoint]
 }
 
-enum PoseRegion: String, CaseIterable, Hashable, Sendable {
+enum PoseRegion: String, CaseIterable, Codable, Hashable, Sendable {
     case torso, arms, legs, balance
 }
 
-enum PoseTrafficLight: String, CaseIterable, Hashable, Sendable {
+enum PoseTrafficLight: String, CaseIterable, Codable, Hashable, Sendable {
     case good, improve, poor, unavailable
 
     var points: Int? {

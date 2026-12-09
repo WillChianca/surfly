@@ -70,6 +70,35 @@ final class JourneyTests: XCTestCase {
         XCTAssertEqual(saved.first?.waterMinutes, 60)
     }
 
+    func testPoseAnalysisHistoryPersistsAndIsolatesAccounts() throws {
+        let container = try ModelContainer(for: SurfLesson.self, PoseAnalysisRecord.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let history = PoseAnalysisHistoryService(container: container)
+        let result = PoseScoringService().analyze(frames: [], stance: .regular)
+        let record = try PoseAnalysisRecord(id: UUID(), ownerID: "owner-a", completedAt: now,
+                                            estimatedScore: result.score, stance: .regular,
+                                            checks: result.checks, regionalStatuses: result.regionStatuses,
+                                            usableFrameRatio: result.usableFrameRatio,
+                                            coachingFeedback: "Keep practising.", feedbackSource: "local",
+                                            videoDuration: 12, clipDuration: 8,
+                                            algorithmVersion: PoseScoringService.algorithmVersion)
+        let revision = PoseAnalysisHistoryService.revision(for: "owner-a")
+        try history.save(record, expectedRevision: revision)
+        try history.save(record, expectedRevision: revision)
+
+        let reader = ModelContext(container)
+        let owner = "owner-a"
+        let descriptor = FetchDescriptor<PoseAnalysisRecord>(predicate: #Predicate { $0.ownerID == owner })
+        let saved = try reader.fetch(descriptor)
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertNil(saved.first?.estimatedScore)
+        XCTAssertEqual(saved.first?.coachingFeedback, "Keep practising.")
+        XCTAssertEqual(saved.first?.checks.count, result.checks.count)
+
+        try history.deleteAll(ownerID: "owner-a")
+        XCTAssertTrue(try reader.fetch(descriptor).isEmpty)
+    }
+
     func testLocationRejectsStaleInvalidAndInaccurateFixes() {
         func fix(age: TimeInterval = 0, accuracy: Double = 20, latitude: Double = 39) -> CLLocation {
             CLLocation(coordinate: .init(latitude: latitude, longitude: -9), altitude: 0,

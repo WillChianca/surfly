@@ -247,6 +247,11 @@ private struct ProfileSettingsView: View {
 }
 
 private struct ProfileDataView: View {
+    @EnvironmentObject private var auth: AuthViewModel
+    @Environment(\.modelContext) private var modelContext
+    @State private var coachHistoryMessage: String?
+    @State private var showDeleteConfirmation = false
+
     var body: some View {
         List {
             Section("Your cloud profile") {
@@ -254,11 +259,29 @@ private struct ProfileDataView: View {
             }
             Section("On this device") {
                 Text("Lessons, checklists and session history stay on this device, separately for each account. Logging out keeps them for your next sign-in. Beach favourites and preferences are shared on this device.")
+                Text("AI Coach history is also saved on this device for your account. Original videos are not saved to Coach history.")
+                Button("Delete AI Coach history", role: .destructive) { showDeleteConfirmation = true }
+                if let coachHistoryMessage { Text(coachHistoryMessage).font(.footnote).foregroundStyle(SurflyTheme.mutedText) }
             }
             Section("Forecast and search") {
                 Text("Apple Maps searches for beaches. Open-Meteo receives the selected beach coordinates for its forecasts. Gemini only receives forecast candidates when AI suggestions are enabled.")
                 Link("Open-Meteo data sources", destination: URL(string: "https://open-meteo.com/en/docs/marine-weather-api")!)
             }
-        }.navigationTitle("Your data").navigationBarTitleDisplayMode(.inline)
+        }
+        .confirmationDialog("Delete your AI Coach history from this device?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
+            Button("Delete Coach history", role: .destructive) { deleteCoachHistory() }
+            Button("Cancel", role: .cancel) { }
+        }
+        .navigationTitle("Your data").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func deleteCoachHistory() {
+        guard let owner = auth.userID else { return }
+        do {
+            try PoseAnalysisHistoryService(container: modelContext.container).deleteAll(ownerID: owner)
+            coachHistoryMessage = "AI Coach history deleted from this device."
+        } catch {
+            coachHistoryMessage = "Couldn’t delete AI Coach history. Please try again."
+        }
     }
 }

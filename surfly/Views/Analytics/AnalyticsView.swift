@@ -5,12 +5,27 @@ import Charts
 struct AnalyticsView: View {
     @EnvironmentObject private var auth: AuthViewModel
     @Query(sort: \SurfLesson.start, order: .reverse) private var allLessons: [SurfLesson]
+    @Query(sort: \PoseAnalysisRecord.completedAt, order: .reverse) private var allPoseAnalyses: [PoseAnalysisRecord]
 
     private var completed: [SurfLesson] {
         allLessons.filter { $0.ownerID == auth.userID && $0.isCompleted }
             .sorted { ($0.actualStart ?? .distantPast) > ($1.actualStart ?? .distantPast) }
     }
     private var summary: ProgressSummary { ProgressSummary(lessons: allLessons, ownerID: auth.userID ?? "") }
+    private var poseAnalyses: [PoseAnalysisRecord] {
+        guard let owner = auth.userID else { return [] }
+        return allPoseAnalyses.filter { $0.ownerID == owner }
+    }
+    private var scoredAnalyses: [PoseAnalysisRecord] { poseAnalyses.filter { $0.estimatedScore != nil } }
+    private var bestPoseScore: Int? { scoredAnalyses.map { $0.estimatedScore ?? 0 }.max() }
+    private var comparableAnalyses: [PoseAnalysisRecord] {
+        guard let latest = scoredAnalyses.first else { return [] }
+        let movementIDs = Set(latest.checks.filter { $0.status != .unavailable }.map(\.id))
+        return scoredAnalyses.filter {
+            $0.algorithmVersion == latest.algorithmVersion &&
+            Set($0.checks.filter { $0.status != .unavailable }.map(\.id)) == movementIDs
+        }.sorted { $0.completedAt < $1.completedAt }
+    }
     private var weeks: [WaterWeek] {
         var calendar = Calendar.current
         calendar.firstWeekday = 2
@@ -60,11 +75,7 @@ struct AnalyticsView: View {
                             .accessibilityLabel("Weekly time in water from completed sessions")
                         }
                     }
-                    SurflyCard(color: SurflyTheme.softMint) {
-                        Label("Pose & Pop-up Evolution", systemImage: "figure.surfing").font(.headline)
-                        Text("Posture analysis will appear here when AI Coach is available. No posture scores have been recorded.")
-                            .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
-                    }
+                    poseProgressSection
                     HStack {
                         Text("Session History").font(.title3.weight(.bold))
                         Spacer()
@@ -112,6 +123,64 @@ struct AnalyticsView: View {
         }.tint(SurflyTheme.forecastTeal)
     }
 
+    private var poseProgressSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Pose & Pop-up Evolution").font(.title3.weight(.bold))
+            if poseAnalyses.isEmpty {
+                Text("Complete a video analysis in AI Coach to start tracking your pop-up assessments.")
+                    .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+            } else {
+                HStack(spacing: 0) {
+                    poseMetric("Latest", value: scoredAnalyses.first?.estimatedScore.map { "\($0)%" } ?? "Unscored")
+                    poseMetric("Best", value: bestPoseScore.map { "\($0)%" } ?? "—")
+                    poseMetric("Analyses", value: "\(poseAnalyses.count)")
+                }
+                if comparableAnalyses.count == 1 {
+                    Text("One scored analysis so far. More comparable analyses are needed to show progression.")
+                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                } else if comparableAnalyses.count > 1 {
+                    Chart(comparableAnalyses) { record in
+                        LineMark(x: .value("Date", record.completedAt), y: .value("Estimated score", record.estimatedScore ?? 0))
+                            .foregroundStyle(SurflyTheme.forecastTeal)
+                        PointMark(x: .value("Date", record.completedAt), y: .value("Estimated score", record.estimatedScore ?? 0))
+                            .foregroundStyle(SurflyTheme.forecastTeal)
+                    }
+                    .chartYScale(domain: 0...100)
+                    .chartYAxisLabel("Estimated score (%)")
+                    .frame(height: 170)
+                    .accessibilityLabel("Estimated score progression for comparable surf pop-up analyses")
+                }
+                HStack {
+                    Text("Analysis history").font(.headline)
+                    Spacer()
+                    Text("Newest first").font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                }
+                ForEach(poseAnalyses) { record in
+                    NavigationLink { PoseAnalysisDetailView(record: record) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(record.estimatedScore.map { "Estimated score · \($0)%" } ?? "Not scored")
+                                    .font(.subheadline.weight(.semibold))
+                                Text(record.completedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption)
+                        }.padding(.vertical, 6)
+                    }.buttonStyle(.plain)
+                    if record.id != poseAnalyses.last?.id { Divider() }
+                }
+            }
+        }
+    }
+
+    private func poseMetric(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.caption).foregroundStyle(SurflyTheme.mutedText)
+            Text(value).font(.headline).monospacedDigit()
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func stat(_ title: String, value: String, unit: String, icon: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: icon).foregroundStyle(SurflyTheme.forecastTeal)
@@ -127,4 +196,40 @@ private struct WaterWeek: Identifiable {
     var id: Date { start }
     let start: Date
     let hours: Double
+}
+
+private struct PoseAnalysisDetailView: View {
+    let record: PoseAnalysisRecord
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                Text("Pop-up analysis").font(.title2.bold())
+                Text(record.completedAt.formatted(date: .long, time: .shortened))
+                    .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+                Text(record.estimatedScore.map { "Estimated score · \($0)%" } ?? "Not scored · insufficient movement data")
+                    .font(.title3.weight(.semibold))
+                Text("\(record.stance?.title ?? "Stance unavailable") · \(record.clipDuration.formatted(.number.precision(.fractionLength(1))))s analysed of \(record.videoDuration.formatted(.number.precision(.fractionLength(1))))s")
+                    .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                Text(record.coachingFeedback).font(.body)
+                Text("Movement assessments").font(.headline)
+                ForEach(record.checks) { check in
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text(check.title).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(check.status.rawValue.capitalized).font(.caption.weight(.semibold))
+                        }
+                        Text(check.detail).font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+                    }
+                    Divider()
+                }
+                Text("Scoring method \(record.algorithmVersion)")
+                    .font(.caption2).foregroundStyle(SurflyTheme.mutedText)
+            }
+            .padding(20).frame(maxWidth: 680).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(SurflyTheme.background).foregroundStyle(SurflyTheme.darkSlate)
+        .navigationTitle("Analysis details").navigationBarTitleDisplayMode(.inline)
+    }
 }

@@ -169,7 +169,12 @@ struct ForecastHomeView: View {
             HStack {
                 Text("Surfing Score").font(.subheadline.weight(.semibold))
                 Spacer()
-                Button { showSources = true } label: { Image(systemName: "sparkles") }
+                Button { showSources = true } label: {
+                    Image(systemName: "info.circle")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                    .padding(-10)
                     .accessibilityLabel("How the Surfing Score is calculated")
             }
             ViewThatFits(in: .horizontal) {
@@ -234,54 +239,69 @@ struct ForecastHomeView: View {
     }
 
     private var advisorCard: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "sparkles").font(.title3).foregroundStyle(SurflyTheme.forecastTeal)
-                    .padding(9).background(SurflyTheme.softMint, in: RoundedRectangle(cornerRadius: 10))
+        SurflyCard {
+            HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("AI Surf Advisor").font(.headline)
+                    HStack(spacing: 6) {
+                        Text("AI Surf Advisor").font(.headline)
+                        Image(systemName: "sparkles").font(.subheadline)
+                            .foregroundStyle(SurflyTheme.forecastTeal).accessibilityHidden(true)
+                    }
                     Text(model.advice?.isAI == true ? "Gemini · based on this forecast" : "For your beginner surf session")
-                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                if model.isAdvising { ProgressView().controlSize(.small) }
+                if model.isAdvising {
+                    ProgressView().controlSize(.small).accessibilityLabel("Checking AI advice")
+                }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Label(model.advice?.isAI == true ? "Best Time · AI selection" : "Forecast-based window", systemImage: "sun.max")
-                        .font(.caption.weight(.medium))
-                    Spacer(minLength: 0)
-                    if model.advice?.window != nil { Text("2 hr").font(.caption2).foregroundStyle(SurflyTheme.mutedText) }
-                }
-                Text(model.advice?.window?.label ?? (model.isComparing ? "Checking forecasts…" : "No suitable window found"))
-                    .font(.title3.weight(.bold))
-                if model.advice?.window == nil && !model.isComparing {
+            VStack(alignment: .leading, spacing: 5) {
+                if let window = model.advice?.window {
+                    Label(model.advice?.isAI == true ? "AI-selected window · 2 hr" : "Forecast-based window · 2 hr",
+                          systemImage: "sun.max")
+                        .font(.subheadline.weight(.medium))
+                    Text(window.label).font(.title2.bold()).monospacedDigit()
+                        .foregroundStyle(SurflyTheme.deepTeal)
+                } else if model.isComparing {
+                    Text("Checking forecasts…").font(.subheadline)
+                } else {
+                    Text("No suitable window found").font(.headline)
                     Text("No complete, favourable two-hour daylight window remains for this day.")
-                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
-            }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(SurflyTheme.warmSand, in: RoundedRectangle(cornerRadius: 14))
+            }
+            .accessibilityElement(children: .combine)
+
             if let advice = model.advice, !advice.gear.isEmpty {
-                Text("What to Bring").font(.caption.weight(.semibold))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), alignment: .leading)], alignment: .leading, spacing: 8) {
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("What to bring").font(.subheadline.weight(.semibold))
                     ForEach(advice.gear) { item in
-                        Text(item.label).font(.caption2.weight(.medium))
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(SurflyTheme.softMint, in: Capsule())
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: "circle.fill")
+                                .font(.system(size: 5)).baselineOffset(3)
+                                .foregroundStyle(SurflyTheme.forecastTeal).accessibilityHidden(true)
+                            Text(item.label).font(.subheadline)
+                        }
                     }
+                    Text("Confirm fit and warmth with your instructor.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                Text("Equipment suggestions · confirm fit and warmth with your instructor.")
-                    .font(.caption2).foregroundStyle(SurflyTheme.mutedText)
             }
             if let error = model.advisorError {
-                Text(error).font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                Button("Retry AI advisor") { model.updateAdvice() }.font(.caption.weight(.semibold))
+                Divider()
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(error).font(.caption).foregroundStyle(.secondary)
+                    Button { model.updateAdvice() } label: {
+                        Label("Retry AI advisor", systemImage: "arrow.clockwise")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(SurflyTheme.deepTeal)
+                            .frame(minHeight: 44)
+                    }
+                }
             }
         }
         .foregroundStyle(SurflyTheme.darkSlate)
-        .padding(18)
-        .background(.white, in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(SurflyTheme.cardBorder, lineWidth: 1))
     }
 
     @ViewBuilder private var nearbyCard: some View {
@@ -372,5 +392,5 @@ private struct ForecastSourcesView: View {
 
 #Preview {
     // No fabricated forecast fixtures. The initial view contains only the empty/loading state.
-    MainTabView().modelContainer(for: SurfLesson.self, inMemory: true)
+    MainTabView().modelContainer(for: [SurfLesson.self, PoseAnalysisRecord.self], inMemory: true)
 }

@@ -112,5 +112,5 @@ struct MainTabView: View {
 
 #Preview {
     MainTabView()
-        .modelContainer(for: SurfLesson.self, inMemory: true)
+        .modelContainer(for: [SurfLesson.self, PoseAnalysisRecord.self], inMemory: true)
 }

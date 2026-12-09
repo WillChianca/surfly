@@ -1,10 +1,8 @@
 import SwiftUI
 
 extension ScrollView {
-    /// Keep the viewport inside the tab's safe area, including during a scroll.
-    /// The small outer gap is separate from the system-managed bar height.
+    /// Leave room after the last item without clipping content as it passes under the bar.
     func withTabBarClearance() -> some View {
-        clipped()
-            .padding(.bottom, 8)
+        contentMargins(.bottom, 12, for: .scrollContent)
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 
 struct PoseScoringService {
+    static let algorithmVersion = "pose-rubric-1"
     private static let requiredLandmarks = [11, 12, 23, 24, 25, 26, 27, 28]
 
     func analyze(frames: [PoseVideoFrame], stance: SurfStance) -> PoseAnalysisResult {
