@@ -24,11 +24,11 @@ struct LoginView: View {
                             SurflyBrandMark(size: 66)
                         }
                         
-                        Text("Bem-vindo ao Surfly")
+                        Text("Welcome to Surfly")
                             .font(.system(size: 28, weight: .bold))
                             .foregroundColor(SurflyTheme.darkSlate)
                         
-                        Text("Inicia sessão para analisar a tua postura com IA, agendar aulas e acompanhar a tua evolução.")
+                        Text("Sign in for AI feedback on your stance, lesson planning and progress tracking.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -46,7 +46,7 @@ struct LoginView: View {
                             HStack {
                                 Image(systemName: "envelope")
                                     .foregroundColor(.secondary)
-                                TextField("teu.email@exemplo.com", text: $email)
+                                TextField("you@example.com", text: $email)
                                     .textInputAutocapitalization(.never)
                                     .keyboardType(.emailAddress)
                                     .autocorrectionDisabled()
@@ -61,7 +61,7 @@ struct LoginView: View {
                         }
                         
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("PALAVRA-PASSE")
+                            Text("PASSWORD")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.secondary)
                             
@@ -108,7 +108,7 @@ struct LoginView: View {
                                 ProgressView()
                                     .tint(.white)
                             } else {
-                                Text("Iniciar Sessão")
+                                Text("Sign in")
                                     .font(.headline)
                                 Image(systemName: "arrow.right")
                             }
@@ -123,9 +123,9 @@ struct LoginView: View {
                     
                     // Link para Registo
                     HStack(spacing: 4) {
-                        Text("Ainda não tens conta?")
+                        Text("New to Surfly?")
                             .foregroundColor(.secondary)
-                        Button("Criar conta") {
+                        Button("Create an account") {
                             showRegister = true
                         }
                         .fontWeight(.bold)

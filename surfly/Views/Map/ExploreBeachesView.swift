@@ -80,7 +80,7 @@ struct ExploreBeachesView: View {
                 if let message = location.message ?? selection.message {
                     Text(message).font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 }
-                if location.isApproximate { Text("Approximate location · distances are approximate").font(.caption2).foregroundStyle(SurflyTheme.mutedText) }
+                if location.isApproximate, location.location != nil { Text("Approximate location · distances are approximate").font(.caption2).foregroundStyle(SurflyTheme.mutedText) }
             }.padding(18)
 
             beachMap
@@ -135,8 +135,28 @@ struct ExploreBeachesView: View {
         }
     }
 
+    // Only MapKit writes through this binding. Syncing a GPS result sets the ID directly.
+    private var pinSelection: Binding<String?> {
+        Binding(get: { selectedPinID }, set: { id in
+            guard id != selectedPinID else { return }
+            selectedPinID = id
+            if let id, let beach = pins.first(where: { $0.id == id }) {
+                selection.select(beach)
+            }
+        })
+    }
+
+    private var showCrosshair: Bool {
+        guard let beach = selection.selected, selectedPinID == beach.id else { return true }
+        guard let region = visibleRegion else { return false }
+        // Zooming alone shouldn't restore the crosshair on top of the selected pin.
+        // Use the visible span so the clearance scales with the map's zoom level.
+        return abs(region.center.latitude - beach.latitude) > region.span.latitudeDelta * 0.06
+            || abs(region.center.longitude - beach.longitude) > region.span.longitudeDelta * 0.06
+    }
+
     private var beachMap: some View {
-        Map(position: $position, selection: $selectedPinID) {
+        Map(position: $position, selection: pinSelection) {
             UserAnnotation()
 
             ForEach(pins) { beach in
@@ -145,12 +165,13 @@ struct ExploreBeachesView: View {
         }
         .mapStyle(.standard(elevation: .flat, pointsOfInterest: .including([.beach])))
         .mapControls { MapCompass(); MapScaleView() }
-        .onChange(of: selectedPinID) { _, selectedID in
-            guard let selectedID, let beach = pins.first(where: { $0.id == selectedID }) else { return }
-            selection.select(beach)
-        }
         .onMapCameraChange(frequency: .onEnd) { context in visibleRegion = context.region }
-        .overlay { Image(systemName: "plus").font(.title3).foregroundStyle(SurflyTheme.darkSlate).allowsHitTesting(false) }
+        .overlay {
+            if showCrosshair {
+                Image(systemName: "plus").font(.title3).foregroundStyle(SurflyTheme.darkSlate)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .overlay(alignment: .top) {
             HStack {
                 Button {
@@ -173,7 +194,7 @@ struct ExploreBeachesView: View {
 
     private func markerTitle(for beach: SurfBeach) -> String {
         if let score = forecasts.score(for: beach) {
-            return "\(beach.name) (\(score))"
+            return "\(beach.name) · \(score)%"
         }
         return beach.name
     }
@@ -206,7 +227,7 @@ struct ExploreBeachesView: View {
                     .font(.caption).foregroundStyle(SurflyTheme.mutedText)
             }
             if let hour = forecasts.hour(for: beach), let forecast = forecasts.forecasts[beach.id] {
-                Text("\(forecasts.score(for: beach).map { "\($0)% planning index · " } ?? "")\(ForecastClock.text(hour.time, format: "EEE d MMM HH:mm", timeZone: forecast.timeZone)) · \(forecast.timeZoneIdentifier)")
+                Text("\(forecasts.score(for: beach).map { "Surfing Score \($0)% · " } ?? "")\(ForecastClock.text(hour.time, format: "EEE d MMM HH:mm", timeZone: forecast.timeZone)) · \(forecast.timeZoneIdentifier)")
                     .font(.caption).foregroundStyle(SurflyTheme.mutedText)
             } else if let error = forecasts.errors[beach.id] {
                 Text(error).font(.caption).foregroundStyle(SurflyTheme.accentCoralText)
@@ -214,7 +235,7 @@ struct ExploreBeachesView: View {
             } else if forecasts.forecasts[beach.id] != nil {
                 Text("No upcoming daylight forecast sample is available.").font(.caption).foregroundStyle(SurflyTheme.mutedText)
             } else { ProgressView("Loading marine forecast…").font(.caption) }
-            Button(action: onForecast) { Label("View forecast / Surfing score", systemImage: "arrow.right") }
+            Button(action: onForecast) { Label("View forecast and Surfing Score", systemImage: "arrow.right") }
                 .buttonStyle(ForecastPrimaryButton())
         }.foregroundStyle(SurflyTheme.darkSlate)
     }

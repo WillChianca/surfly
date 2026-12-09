@@ -4,3 +4,13 @@ DerivedData/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Local AI agents, skills and design context
+.agents/
+.codex/
+.impeccable/
+skills-lock.json
+AGENTS.md
+SKILL.md
+/PRODUCT.md
+/DESIGN.md

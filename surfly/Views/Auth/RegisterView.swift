@@ -24,7 +24,7 @@ struct RegisterView: View {
                             .font(.caption.weight(.bold))
                             .foregroundColor(SurflyTheme.primaryTeal)
 
-                        Text("Começa a tua jornada no surf")
+                        Text("Start your surf journey")
                             .font(.system(size: 26, weight: .bold))
                             .foregroundColor(SurflyTheme.darkSlate)
                     }
@@ -35,7 +35,7 @@ struct RegisterView: View {
                 
                 VStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("COMO VAIS USAR O SURFLY?").font(.caption.weight(.semibold)).foregroundStyle(SurflyTheme.mutedText)
+                        Text("HOW WILL YOU USE SURFLY?").font(.caption.weight(.semibold)).foregroundStyle(SurflyTheme.mutedText)
                         ForEach(AccountType.allCases) { type in
                             Button { accountType = type } label: {
                                 HStack(spacing: 12) {
@@ -72,10 +72,10 @@ struct RegisterView: View {
                             }
                         }
                     }
-                    inputField(title: "NOME", icon: "person", placeholder: "Wilton Junior", text: $name)
-                    inputField(title: "EMAIL", icon: "envelope", placeholder: "teu.email@exemplo.com", text: $email, isEmail: true)
-                    secureInputField(title: "PALAVRA-PASSE", placeholder: "Mínimo 6 caracteres", text: $password)
-                    secureInputField(title: "CONFIRMAR PALAVRA-PASSE", placeholder: "Repete a palavra-passe", text: $confirmPassword)
+                    inputField(title: "NAME", icon: "person", placeholder: "Wilton Junior", text: $name)
+                    inputField(title: "EMAIL", icon: "envelope", placeholder: "you@example.com", text: $email, isEmail: true)
+                    secureInputField(title: "PASSWORD", placeholder: "At least 6 characters", text: $password)
+                    secureInputField(title: "CONFIRM PASSWORD", placeholder: "Repeat your password", text: $confirmPassword)
                     
                     if let error = authVM.errorMessage {
                         Text(error)
@@ -100,7 +100,7 @@ struct RegisterView: View {
                         if authVM.isLoading {
                             ProgressView().tint(.white)
                         } else {
-                            Text("Criar Conta e Entrar")
+                            Text("Create account and sign in")
                                 .font(.headline)
                         }
                     }

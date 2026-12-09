@@ -106,6 +106,7 @@ struct AnalyticsView: View {
                     }
                 }.padding(20).frame(maxWidth: 680).frame(maxWidth: .infinity)
             }
+            .withTabBarClearance()
             .background(SurflyTheme.background).foregroundStyle(SurflyTheme.darkSlate)
             .toolbar(.hidden, for: .navigationBar)
         }.tint(SurflyTheme.forecastTeal)

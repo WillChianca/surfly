@@ -37,7 +37,7 @@ struct ForecastHomeView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(.white, in: RoundedRectangle(cornerRadius: 14))
                     }
-                    if model.isLoading {
+                    if model.isLoading || model.beach?.id != selection.selected?.id {
                         statusCard(title: "Reading the ocean…", message: "Fetching the latest marine and weather forecasts.", loading: true)
                     } else if let error = model.error {
                         statusCard(title: "Forecast unavailable", message: error, loading: false)
@@ -70,6 +70,7 @@ struct ForecastHomeView: View {
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
+            .withTabBarClearance()
             .background(SurflyTheme.background)
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.load(refresh: true) }
@@ -121,16 +122,16 @@ struct ForecastHomeView: View {
             SurflyBrandMark(size: 40)
             Button { showBeaches = true } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    Label(selection.followsLocation && location.location != nil ? "Closest beach found" : "Selected beach", systemImage: "location.fill")
+                    Label(selection.selectionLabel, systemImage: "location.fill")
                         .font(.caption2).foregroundStyle(SurflyTheme.mutedText)
-                    Text(model.beach.map { "\($0.name) / \($0.region)" } ?? "Choose your beach")
+                    Text(selection.selected.map { "\($0.name) / \($0.region)" } ?? "Choose your beach")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(SurflyTheme.darkSlate)
                         .multilineTextAlignment(.leading)
-                    if let fix = location.location, let beach = model.beach {
+                    if let fix = location.location, let beach = selection.selected {
                         Text(AppSettings.distance(fix.distance(from: beach.location), unit: distanceUnit) + " · straight-line distance")
                             .font(.caption2).foregroundStyle(SurflyTheme.mutedText)
-                    } else {
-                        Text(model.beach?.region ?? "Search beaches worldwide").font(.caption2).foregroundStyle(SurflyTheme.mutedText)
+                    } else if selection.selected == nil {
+                        Text("Search beaches worldwide").font(.caption2).foregroundStyle(SurflyTheme.mutedText)
                     }
                 }
             }.buttonStyle(.plain)
@@ -169,7 +170,7 @@ struct ForecastHomeView: View {
                 Text("Surfing Score").font(.subheadline.weight(.semibold))
                 Spacer()
                 Button { showSources = true } label: { Image(systemName: "sparkles") }
-                    .accessibilityLabel("How the score is calculated")
+                    .accessibilityLabel("How the Surfing Score is calculated")
             }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 14) { scoreNumber; scoreBadge }
@@ -197,7 +198,7 @@ struct ForecastHomeView: View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(model.score.map(String.init) ?? "—").font(.system(size: 50, weight: .bold, design: .rounded))
             if model.score != nil { Text("%").font(.title3.weight(.bold)) }
-        }.accessibilityLabel(model.score.map { "Computed suitability index: \($0) percent" } ?? "Score unavailable")
+        }.accessibilityLabel(model.score.map { "Surfing Score, \($0) percent" } ?? "Surfing Score unavailable")
     }
 
     private var scoreBadge: some View {
@@ -207,7 +208,7 @@ struct ForecastHomeView: View {
     }
 
     private var scoreDescription: String {
-        scoreLevel?.explanation ?? "A complete wave and wind forecast is needed to calculate this index."
+        scoreLevel?.explanation ?? "A complete wave and wind forecast is needed to calculate the Surfing Score."
     }
 
     @ViewBuilder private var metrics: some View {
@@ -290,7 +291,7 @@ struct ForecastHomeView: View {
                     Image(systemName: "mappin.and.ellipse").foregroundStyle(SurflyTheme.accentCoralText)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Better Spot Nearby: \(better.beach.name)").font(.caption.weight(.semibold))
-                        Text("\(AppSettings.distance(beach.location.distance(from: better.beach.location), unit: distanceUnit)) from \(beach.name) · a higher computed score in the same window.")
+                        Text("\(AppSettings.distance(beach.location.distance(from: better.beach.location), unit: distanceUnit)) from \(beach.name) · a higher Surfing Score in the same window.")
                             .font(.caption)
                     }
                     Spacer(minLength: 0)
@@ -310,8 +311,8 @@ struct ForecastHomeView: View {
             if let forecast = model.forecast {
                 Text("Retrieved \(ForecastClock.text(forecast.fetchedAt, format: "d MMM · HH:mm", timeZone: model.timeZone)) · \(model.timeZone.identifier)")
             }
-            Text("Model forecasts, not beach observations. The score is an experimental planning index; check local conditions with an instructor.")
-            Button("Open-Meteo & model providers · Data and score details") { showSources = true }
+            Text("Model forecasts, not beach observations. The Surfing Score is an experimental planning aid. Check local conditions with an instructor.")
+            Button("Open-Meteo & model providers · Surfing Score details") { showSources = true }
         }.font(.caption2).foregroundStyle(SurflyTheme.mutedText)
     }
 
@@ -350,10 +351,11 @@ private struct ForecastSourcesView: View {
                     }
                     Text("Wave height is significant offshore model height. Body-height labels are approximate; they do not predict the size of breaking waves at this beach. Sea-surface temperature is modelled, not a thermometer reading.")
                 }
-                Section("Beginner index · experimental v1") {
+                Section("Surfing Score · experimental v1") {
+                    Text("The Surfing Score estimates how suitable the forecast conditions are for a beginner lesson. It does not assess your ability or certify safety.")
                     Text("For beaches without a verified shore orientation, wind is shown by compass direction and no onshore adjustment is applied. A pin on the map does not verify that a beach is suitable for surfing.")
                     Text("Weighted score: wave height 60%, wind speed 25%, wave period 15%. Onshore wind can reduce the score. Large waves, strong wind/gusts or energetic swell cap it at 25%. Missing required values mean no score.")
-                    Text("Display bands: Beginner 75–100 (green), Intermediary 60–74 (yellow), Pro 30–59 (red), Surf not recommended 0–29 (grey). These are labels for the same experimental index, not skill certification or a safety assessment.")
+                    Text("Display bands: Beginner 75–100 (green), Intermediate 60–74 (yellow), Pro 30–59 (red), Surf not recommended 0–29 (grey).")
                     Text("These are product rules, not a validated probability of safety. Tides, currents, seabed, crowds, beach flags and lifeguard coverage are not evaluated. Local instruction is essential.")
                     Text("A two-hour window needs three consecutive daytime samples, all scoring at least 60, ending before sunset. Nearby suggestions require an improvement of at least 10 points at matching timestamps, within 25 km of the selected beach.")
                 }

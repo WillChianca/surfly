@@ -7,7 +7,7 @@ import FirebaseAuth
 class AuthViewModel: ObservableObject {
     @Published var isAuthenticated = false
     @Published var currentUserEmail: String?
-    @Published var currentUserName = "Surfista"
+    @Published var currentUserName = "Surfer"
     @Published var errorMessage: String?
     @Published var isLoading = false
     @Published private(set) var userID: String?
@@ -40,7 +40,7 @@ class AuthViewModel: ObservableObject {
         userID = user?.uid
         isAuthenticated = user != nil
         currentUserEmail = user?.email
-        currentUserName = user?.displayName ?? user?.email?.components(separatedBy: "@").first?.capitalized ?? "Surfista"
+        currentUserName = user?.displayName ?? user?.email?.components(separatedBy: "@").first?.capitalized ?? "Surfer"
         if changed || user == nil {
             accountType = nil; surfStance = nil; photoData = nil; profileMessage = nil; profileReady = false; profileLoading = false
         }
@@ -68,7 +68,7 @@ class AuthViewModel: ObservableObject {
                 // the console) do not get a Firestore document automatically. Create a
                 // minimal private profile on first sign-in so they can finish it in-app.
                 let fallbackName = currentUserName.trimmingCharacters(in: .whitespacesAndNewlines)
-                let profileName = String((fallbackName.isEmpty ? "Surfista" : fallbackName).prefix(80))
+                let profileName = String((fallbackName.isEmpty ? "Surfer" : fallbackName).prefix(80))
                 try await profiles.save(uid: uid, name: profileName, type: nil, stance: nil,
                                         photo: nil, creating: true)
                 guard !Task.isCancelled, userID == uid, revision == profileRevision else { return }
@@ -87,7 +87,7 @@ class AuthViewModel: ObservableObject {
 
     func signIn(email: String, password: String) async {
         errorMessage = nil
-        guard !email.isEmpty, !password.isEmpty else { errorMessage = "Preenche o email e a palavra-passe."; return }
+        guard !email.isEmpty, !password.isEmpty else { errorMessage = "Enter your email and password."; return }
         isLoading = true
         defer { isLoading = false }
         do {
@@ -102,16 +102,16 @@ class AuthViewModel: ObservableObject {
         errorMessage = nil
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 80, !email.isEmpty else { errorMessage = "Preenche o nome (até 80 caracteres) e email."; return false }
-        guard password == confirmPassword, password.count >= 6 else { errorMessage = "As palavras-passe devem coincidir e ter pelo menos 6 caracteres."; return false }
-        guard type != .surfer || stance != nil else { errorMessage = "Escolhe Regular ou Goofy para o teu perfil de surfista."; return false }
+        guard !name.isEmpty, name.count <= 80, !email.isEmpty else { errorMessage = "Enter your name (up to 80 characters) and email."; return false }
+        guard password == confirmPassword, password.count >= 6 else { errorMessage = "Passwords must match and contain at least 6 characters."; return false }
+        guard type != .surfer || stance != nil else { errorMessage = "Choose Regular or Goofy for your surf stance."; return false }
         isLoading = true
         registering = true
         defer { isLoading = false; registering = false }
         do {
             let user: User
             if let pendingRegistrationUID, let current = Auth.auth().currentUser, current.uid == pendingRegistrationUID {
-                guard current.email?.lowercased() == email.lowercased() else { errorMessage = "A conta já foi criada. Mantém o mesmo email para concluir o perfil."; return false }
+                guard current.email?.lowercased() == email.lowercased() else { errorMessage = "Your account already exists. Use the same email to finish your profile."; return false }
                 user = current
             } else {
                 user = try await Auth.auth().createUser(withEmail: email, password: password).user
@@ -128,14 +128,14 @@ class AuthViewModel: ObservableObject {
             return true
         } catch {
             errorMessage = pendingRegistrationUID == nil ? error.localizedDescription
-                : "A conta foi criada, mas o perfil ainda não foi guardado na base de dados. Tenta novamente para concluir, sem criar outra conta."
+                : "Your account was created, but your profile couldn’t be saved. Try again with the same account to finish setting it up."
             return false
         }
     }
 
     func saveProfile(name: String, type: AccountType, stance: SurfStance?, photo: Data?) async -> Bool {
         guard let user = Auth.auth().currentUser, userID == user.uid, !isLoading, profileReady else { return false }
-        guard type != .surfer || stance != nil else { errorMessage = "Escolhe Regular ou Goofy para o teu perfil de surfista."; return false }
+        guard type != .surfer || stance != nil else { errorMessage = "Choose Regular or Goofy for your surf stance."; return false }
         isLoading = true
         errorMessage = nil
         profileTask?.cancel()

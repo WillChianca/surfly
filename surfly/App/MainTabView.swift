@@ -38,7 +38,7 @@ struct MainTabView: View {
             // TAB 3: Pose Coach (Câmara IA) - Requer Autenticação
             AuthGateView(
                 featureTitle: "AI Pose Coach",
-                featureDescription: "Inicia sessão para analisar o teu pop-up de perfil com MediaPipe e receber feedback sobre os movimentos visíveis.",
+                featureDescription: "Sign in to analyse a side view of your pop-up and get feedback on the movements the camera can see.",
                 iconName: "figure.surfing",
                 onLoginRedirectToHome: { selectedTab = .forecast }
             ) {
@@ -52,7 +52,7 @@ struct MainTabView: View {
             // TAB 4: Analytics - Requer Autenticação
             AuthGateView(
                 featureTitle: "My Surf Journey",
-                featureDescription: "Inicia sessão para acompanhar as aulas realizadas, horas na água e histórico de sessões.",
+                featureDescription: "Sign in to track completed lessons, time in the water and your session history.",
                 iconName: "chart.bar.xaxis",
                 onLoginRedirectToHome: { selectedTab = .forecast }
             ) {
@@ -66,7 +66,7 @@ struct MainTabView: View {
             // TAB 5: Schedule (Calendário) - Requer Autenticação
             AuthGateView(
                 featureTitle: "My Schedule",
-                featureDescription: "Inicia sessão para sincronizar as tuas aulas de surf e o checklist de equipamento diretamente com o Apple Calendar.",
+                featureDescription: "Sign in to plan lessons, prepare your gear and sync your schedule with Apple Calendar.",
                 iconName: "calendar",
                 onLoginRedirectToHome: { selectedTab = .forecast }
             ) {
@@ -94,7 +94,7 @@ struct MainTabView: View {
             }
         }
         .task(id: location.fixID) {
-            if beaches.followsLocation, let fix = location.location { await beaches.findNearest(to: fix) }
+            await beaches.findNearest(to: location.location)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {

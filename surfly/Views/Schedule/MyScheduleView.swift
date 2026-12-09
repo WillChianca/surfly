@@ -113,6 +113,7 @@ struct MyScheduleView: View {
                     }
                 }.padding(20).frame(maxWidth: 680).frame(maxWidth: .infinity)
             }
+            .withTabBarClearance()
             .background(SurflyTheme.background).foregroundStyle(SurflyTheme.darkSlate)
             .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showBeachPicker, onDismiss: { draftBeach = pendingBeach; pendingBeach = nil }) {

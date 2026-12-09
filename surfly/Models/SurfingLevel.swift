@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Display bands for the existing planning index; the score formula is unchanged.
 enum SurfingLevel: String, CaseIterable {
-    case beginner = "Beginner", intermediary = "Intermediary", pro = "Pro"
+    case beginner = "Beginner", intermediary = "Intermediate", pro = "Pro"
     case notRecommended = "Surf not recommended"
 
     static func classify(_ score: Int) -> Self {
@@ -35,7 +35,7 @@ enum SurfingLevel: String, CaseIterable {
         case .beginner: "Gentler forecast conditions for an instructor-led beginner session."
         case .intermediary: "Mixed conditions. Experience and a local assessment are important."
         case .pro: "Demanding forecast conditions. This label is not a recommendation to enter the water."
-        case .notRecommended: "The planning index does not recommend a surf session in these conditions."
+        case .notRecommended: "The Surfing Score indicates unsuitable conditions for a surf session."
         }
     }
 }

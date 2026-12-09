@@ -84,7 +84,10 @@ final class BeachLocationService: NSObject, ObservableObject, CLLocationManagerD
     func recheckPermission() {
         authorization = manager.authorizationStatus
         if authorization == .denied || authorization == .restricted { unavailable() }
-        else if let location, !Self.isUsable(location) { self.location = nil }
+        else if let location, !Self.isUsable(location) {
+            self.location = nil
+            fixID = UUID()
+        }
     }
 
     private func unavailable() {
@@ -93,6 +96,6 @@ final class BeachLocationService: NSObject, ObservableObject, CLLocationManagerD
         isLocating = false
         location = nil
         fixID = UUID()
-        message = "Location unavailable. Choose a beach to see its forecast."
+        message = "Location unavailable. You can still search by name or use the map."
     }
 }

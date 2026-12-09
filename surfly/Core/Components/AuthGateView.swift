@@ -41,7 +41,7 @@ struct AuthGateView<Content: View>: View {
                 } label: {
                     HStack {
                         Image(systemName: "person.badge.key.fill")
-                        Text("Iniciar Sessão ou Criar Conta")
+                        Text("Sign in or create an account")
                     }
                     .font(.headline)
                     .foregroundColor(.white)

@@ -20,12 +20,12 @@ final class PoseFeedbackService {
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
             let json = String(decoding: try encoder.encode(payload), as: UTF8.self)
             let prompt = """
-            És um assistente de treino de surf. Analisa apenas esta sequência de landmarks MediaPipe, captada de perfil.
-            Devolve até três frases curtas em português europeu, dirigidas à pessoa. Fala apenas de movimentos que os pontos mostram (subida do tronco, joelhos, equilíbrio ou braços).
-            Não atribuas pontuação nem cores. Não digas que viste a prancha, a onda, as mãos a tocar no chão ou qualquer coisa que não esteja representada nos landmarks.
-            Se os pontos estiverem incompletos ou pouco visíveis, diz que não há dados suficientes. Mantém o feedback construtivo e prudente.
-            Posição: \(payload.stance). IDs de pontos por frame: 11/12 ombros, 13/14 cotovelos, 15/16 pulsos, 23/24 ancas, 25/26 joelhos, 27/28 tornozelos, 31/32 pés.
-            Devolve apenas texto simples, sem markdown.
+            You are a surf coach. Analyse only this sequence of MediaPipe landmarks filmed from the side.
+            Write up to three short sentences in English, addressing the surfer directly. Only describe visible movements of the torso, knees or arms, or visible changes in balance.
+            Do not assign scores or colours. Do not claim to see the board, wave, hands touching the ground or anything else the landmarks cannot show.
+            If the points are incomplete or hard to see, say there is insufficient data. Keep the feedback constructive and cautious.
+            Stance: \(payload.stance). Landmark IDs per frame: 11/12 shoulders, 13/14 elbows, 15/16 wrists, 23/24 hips, 25/26 knees, 27/28 ankles, 31/32 feet.
+            Return plain text only, without Markdown.
             Landmarks JSON: \(json)
             """
             guard let text = try await model.generateContent(prompt).text?.trimmingCharacters(in: .whitespacesAndNewlines),

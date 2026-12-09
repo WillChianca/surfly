@@ -12,15 +12,15 @@ enum PoseCoachError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .modelMissing:
-            "O modelo MediaPipe não foi incluído na app. Abre o projeto no Xcode e resolve os recursos do Coach."
+            "The MediaPipe model is missing from this build. Check the Coach resources in Xcode."
         case .videoTooLong:
-            "Escolhe um vídeo com até 1 minuto."
+            "Choose a video up to 1 minute long."
         case .noUsableFrames:
-            "Não foi possível encontrar o teu corpo neste vídeo. Filma de perfil e mantém o corpo inteiro visível."
+            "We couldn’t detect your body in the video. Film from the side and keep your whole body in frame."
         case .cameraUnavailable:
-            "A câmara não está disponível neste dispositivo. Escolhe um vídeo da biblioteca."
+            "The camera is unavailable on this device. Choose a video from your library."
         case .invalidVideo:
-            "Este ficheiro não parece ser um vídeo compatível. Escolhe outro."
+            "This video format isn’t supported. Choose another video."
         }
     }
 }

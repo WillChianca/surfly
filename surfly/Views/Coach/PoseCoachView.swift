@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 struct PoseCoachView: View {
     @EnvironmentObject private var auth: AuthViewModel
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var stage: Stage = .tutorial
     @State private var stance: SurfStance?
     @State private var selectedPhoto: PhotosPickerItem?
@@ -36,9 +37,9 @@ struct PoseCoachView: View {
             Group {
                 switch stage {
                 case .tutorial: tutorialScreen
-                case .preparing: processingScreen(title: "A preparar o vídeo", subtitle: "A detetar landmarks no iPhone…")
+                case .preparing: processingScreen(title: "Preparing your video", subtitle: "Tracking body points on this iPhone…")
                 case .review: reviewScreen
-                case .analyzing: processingScreen(title: "A analisar o take-off", subtitle: progressMessage)
+                case .analyzing: processingScreen(title: "Analysing your pop-up", subtitle: progressMessage)
                 case .results: resultsScreen
                 }
             }
@@ -48,7 +49,7 @@ struct PoseCoachView: View {
             .toolbar {
                 if stage != .tutorial {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Voltar") { returnToTutorial() }
+                        Button("Back") { returnToTutorial() }
                     }
                 }
             }
@@ -87,46 +88,34 @@ struct PoseCoachView: View {
                 }
             }
             .onDisappear { player?.pause() }
-            .alert("Não foi possível preparar o vídeo", isPresented: Binding(
+            .alert("Couldn’t prepare the video", isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
             )) {
                 Button("OK", role: .cancel) { errorMessage = nil }
             } message: {
-                Text(errorMessage ?? "Tenta outro vídeo.")
+                Text(errorMessage ?? "Try another video.")
             }
         }
     }
 
     private var tutorialScreen: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
                 TakeoffGuideAnimation()
                     .frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: 22))
 
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Filma o take-off de perfil")
+                    Text("Film your pop-up from the side")
                         .font(.title2.bold()).foregroundStyle(SurflyTheme.darkSlate)
-                    Text("Mantém o telemóvel fixo e mostra o corpo inteiro, desde a cabeça até aos pés. Grava o movimento completo, desde a posição deitada até estares de pé.")
+                    Text("Keep the phone steady and your whole body in frame, from lying down to standing up.")
                         .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
-                }
-
-                SurflyCard {
-                    Label("Ângulo lateral / perfil", systemImage: "figure.stand")
-                        .font(.headline).foregroundStyle(SurflyTheme.darkSlate)
-                    Text("Evita filmar de frente. O perfil ajuda o MediaPipe a acompanhar o tronco, os joelhos e a posição final.")
-                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                    Divider()
-                    Label("Corpo inteiro visível", systemImage: "viewfinder")
-                        .font(.headline).foregroundStyle(SurflyTheme.darkSlate)
-                    Text("Deixa espaço à volta da cabeça e dos pés e tenta ter boa luz.")
-                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 }
 
                 stancePicker
 
-                HStack(spacing: 12) {
+                choiceLayout {
                     Button {
                         guard stance != nil else { return }
                         guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
@@ -135,42 +124,59 @@ struct PoseCoachView: View {
                         }
                         showCamera = true
                     } label: {
-                        Label("Gravar vídeo", systemImage: "video.fill")
-                            .frame(maxWidth: .infinity).padding(.vertical, 15)
+                        Label("Record video", systemImage: "video.fill")
                     }
-                    .buttonStyle(ForecastPrimaryButton())
-                    .disabled(!auth.profileReady || stance == nil || isSavingStance)
 
                     PhotosPicker(selection: $selectedPhoto, matching: .videos, photoLibrary: .shared()) {
-                        Label("Escolher vídeo", systemImage: "photo.on.rectangle")
-                            .frame(maxWidth: .infinity).padding(.vertical, 15)
+                        Label("Choose video", systemImage: "photo.on.rectangle")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(SurflyTheme.forecastTeal)
-                    .disabled(!auth.profileReady || stance == nil || isSavingStance)
                 }
+                .buttonStyle(ForecastPrimaryButton())
+                .disabled(!canChooseVideo)
+                .opacity(canChooseVideo ? 1 : 0.55)
 
-                Text("Vídeos até 1 minuto. Depois escolhes um excerto de até 10 segundos. O vídeo é analisado neste iPhone e não é enviado para a cloud.")
+                Text("Use a video up to 1 minute long, then select up to 10 seconds to analyse. The video stays on this iPhone.")
                     .font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                    .frame(maxWidth: .infinity, alignment: .center)
+
+                SurflyCard {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Camera angle", systemImage: "figure.stand")
+                            .font(.headline).foregroundStyle(SurflyTheme.darkSlate)
+                        Text("Avoid filming head-on. A side view helps the Coach track your torso, knees and final stance.")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
+                    Divider()
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label("Framing and light", systemImage: "viewfinder")
+                            .font(.headline).foregroundStyle(SurflyTheme.darkSlate)
+                        Text("Use good lighting and leave space above your head and below your feet.")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
+                }
             }
-            .padding(20)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
+        .withTabBarClearance()
+    }
+
+    private var canChooseVideo: Bool { auth.profileReady && stance != nil && !isSavingStance }
+
+    private var choiceLayout: AnyLayout {
+        textSize >= .xLarge ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
     private var stancePicker: some View {
         SurflyCard {
             HStack {
-                Text("Posição na prancha").font(.headline).foregroundStyle(SurflyTheme.darkSlate)
+                Text("Which foot goes forward?").font(.headline).foregroundStyle(SurflyTheme.darkSlate)
                 Spacer()
                 if isSavingStance { ProgressView() }
             }
-            Text("Regular: pé esquerdo à frente. Goofy: pé direito à frente.")
-                .font(.caption).foregroundStyle(SurflyTheme.mutedText)
             if auth.profileReady {
-                HStack(spacing: 10) {
+                choiceLayout {
                     ForEach(SurfStance.allCases) { option in
                         Button {
                             stance = option
@@ -181,7 +187,7 @@ struct PoseCoachView: View {
                                 isSavingStance = false
                                 if !saved {
                                     stance = auth.surfStance
-                                    errorMessage = auth.errorMessage ?? "Não foi possível guardar a posição."
+                                    errorMessage = auth.errorMessage ?? "Couldn’t save your stance."
                                 }
                             }
                         } label: {
@@ -189,7 +195,7 @@ struct PoseCoachView: View {
                                 Image(systemName: option.symbol)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(option.title).font(.subheadline.weight(.semibold))
-                                    Text(option == .regular ? "Pé esquerdo" : "Pé direito").font(.caption2)
+                                    Text(option == .regular ? "Left foot" : "Right foot").font(.caption2)
                                 }
                                 Spacer(minLength: 0)
                                 if stance == option { Image(systemName: "checkmark.circle.fill") }
@@ -207,13 +213,13 @@ struct PoseCoachView: View {
             } else if auth.profileLoading {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("A carregar o teu perfil…").font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    Text("Loading your profile…").font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(auth.profileMessage ?? "Não foi possível carregar o teu perfil.")
+                    Text(auth.profileMessage ?? "Couldn’t load your profile.")
                         .font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                    Button("Tentar carregar novamente") {
+                    Button("Try again") {
                         Task { await auth.reloadProfile() }
                     }
                     .font(.caption.weight(.semibold))
@@ -225,9 +231,9 @@ struct PoseCoachView: View {
     private var reviewScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Confirma o excerto")
+                Text("Review your clip")
                     .font(.title2.bold()).foregroundStyle(SurflyTheme.darkSlate)
-                Text("O vídeo mostra os landmarks do corpo. Ajusta o início e o fim para incluir o take-off completo, até 10 segundos.")
+                Text("The dots track your movement. Adjust the start and end to include the full pop-up, up to 10 seconds.")
                     .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
 
                 if let player {
@@ -235,7 +241,7 @@ struct PoseCoachView: View {
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
-                            Label("33 landmarks", systemImage: "figure.stand")
+                            Label("33 body points", systemImage: "figure.stand")
                                 .font(.caption.weight(.semibold)).padding(8)
                                 .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white)
                                 .padding(10)
@@ -247,13 +253,13 @@ struct PoseCoachView: View {
                             player.play(); isPlayingPreview = true
                         }
                     } label: {
-                        Label(isPlayingPreview ? "Pausar excerto" : "Ver excerto", systemImage: isPlayingPreview ? "pause.fill" : "play.fill")
+                        Label(isPlayingPreview ? "Pause clip" : "Play clip", systemImage: isPlayingPreview ? "pause.fill" : "play.fill")
                     }.buttonStyle(.bordered)
                 }
 
                 SurflyCard {
                     HStack {
-                        Text("Início").font(.subheadline.weight(.semibold))
+                        Text("Start").font(.subheadline.weight(.semibold))
                         Spacer()
                         Text(timeLabel(trimStart)).monospacedDigit().foregroundStyle(SurflyTheme.mutedText)
                     }
@@ -267,7 +273,7 @@ struct PoseCoachView: View {
                         if trimEnd <= value { trimEnd = min(videoDuration, value + 0.25) }
                     }
                     HStack {
-                        Text("Fim").font(.subheadline.weight(.semibold))
+                        Text("End").font(.subheadline.weight(.semibold))
                         Spacer()
                         Text(timeLabel(trimEnd)).monospacedDigit().foregroundStyle(SurflyTheme.mutedText)
                     }
@@ -276,7 +282,7 @@ struct PoseCoachView: View {
                     }
                     .tint(SurflyTheme.forecastTeal)
                     HStack {
-                        Text("Duração do excerto").font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                        Text("Clip length").font(.caption).foregroundStyle(SurflyTheme.mutedText)
                         Spacer()
                         Text(timeLabel(max(0, trimEnd - trimStart))).font(.caption.weight(.semibold))
                     }
@@ -285,19 +291,20 @@ struct PoseCoachView: View {
                 Button {
                     Task { await startAnalysis() }
                 } label: {
-                    Label("Iniciar análise", systemImage: "sparkles")
+                    Label("Analyse clip", systemImage: "sparkles")
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
                 }
                 .buttonStyle(ForecastPrimaryButton())
                 .disabled(trimEnd <= trimStart || trimEnd - trimStart > PoseVideoStore.maximumAnalysisDuration + 0.01)
 
-                Button("Escolher outro vídeo", systemImage: "arrow.uturn.backward") { returnToTutorial() }
+                Button("Choose another video", systemImage: "arrow.uturn.backward") { returnToTutorial() }
                     .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
             }
             .padding(20)
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
+        .withTabBarClearance()
         .onAppear {
             player?.pause()
             player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
@@ -314,8 +321,8 @@ struct PoseCoachView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Resultado do pop-up").font(.title2.bold())
-                    Text("Estimativa baseada nos movimentos visíveis no vídeo.").font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+                    Text("Pop-up results").font(.title2.bold())
+                    Text("Estimates are based on the movements visible in your video.").font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
                 }
                 .foregroundStyle(SurflyTheme.darkSlate)
 
@@ -325,7 +332,7 @@ struct PoseCoachView: View {
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
-                            Label("Verde: bom   Amarelo: melhorar   Vermelho: rever", systemImage: "circle.lefthalf.filled")
+                            Label("Green · Good   Yellow · Improve   Red · Review", systemImage: "circle.lefthalf.filled")
                                 .font(.caption2.weight(.semibold)).padding(8)
                                 .background(.black.opacity(0.68), in: Capsule()).foregroundStyle(.white)
                                 .padding(10)
@@ -337,15 +344,15 @@ struct PoseCoachView: View {
                             player.play(); isPlayingPreview = true
                         }
                     } label: {
-                        Label(isPlayingPreview ? "Pausar análise" : "Ver análise", systemImage: isPlayingPreview ? "pause.fill" : "play.fill")
+                        Label(isPlayingPreview ? "Pause replay" : "Play analysis", systemImage: isPlayingPreview ? "pause.fill" : "play.fill")
                     }.buttonStyle(.bordered)
                 }
 
                 SurflyCard {
                     HStack(alignment: .center, spacing: 18) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Pontuação estimada").font(.headline)
-                            Text("Rubrica inicial, não validada por treinadores.").font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                            Text("Estimated score").font(.headline)
+                            Text("Coaches have yet to validate this scoring method.").font(.caption).foregroundStyle(SurflyTheme.mutedText)
                         }
                         Spacer()
                         if let score = analysis?.score {
@@ -355,13 +362,13 @@ struct PoseCoachView: View {
                         }
                     }
                     if analysis?.score == nil {
-                        Text("Não foi possível calcular uma percentagem fiável. Filma de perfil e mantém cabeça, tronco e pés no enquadramento.")
+                        Text("We couldn’t calculate a reliable score. Film from the side with your head, torso and feet in frame.")
                             .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
                     }
                 }
 
                 SurflyCard {
-                    Label("Feedback do Coach", systemImage: "sparkles")
+                    Label("Coach feedback", systemImage: "sparkles")
                         .font(.headline).foregroundStyle(SurflyTheme.darkSlate)
                     Text(coachNote ?? localFeedback)
                         .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
@@ -375,7 +382,7 @@ struct PoseCoachView: View {
                 Button {
                     resetForNewVideo()
                 } label: {
-                    Label("Analisar outro vídeo", systemImage: "arrow.clockwise")
+                    Label("Analyse another video", systemImage: "arrow.clockwise")
                         .frame(maxWidth: .infinity).padding(.vertical, 15)
                 }.buttonStyle(ForecastPrimaryButton())
             }
@@ -383,6 +390,7 @@ struct PoseCoachView: View {
             .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
+        .withTabBarClearance()
         .onAppear {
             player?.pause()
             player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
@@ -419,7 +427,7 @@ struct PoseCoachView: View {
                 .multilineTextAlignment(.center).padding(.horizontal, 34)
             ProgressView(value: progress).tint(SurflyTheme.forecastTeal).padding(.horizontal, 40)
             Text("\(Int(progress * 100))%").font(.caption.monospacedDigit()).foregroundStyle(SurflyTheme.mutedText)
-            Text("O vídeo fica neste iPhone. Só alguns landmarks são enviados para gerar o feedback textual.")
+            Text("Your video stays on this iPhone. Only selected body points are sent for written feedback.")
                 .font(.caption).foregroundStyle(SurflyTheme.mutedText).multilineTextAlignment(.center).padding(.horizontal, 36)
             Spacer()
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -462,7 +470,7 @@ struct PoseCoachView: View {
         await player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
         stage = .analyzing
         progress = 0
-        progressMessage = "A detetar o movimento no iPhone…"
+        progressMessage = "Tracking movement on this iPhone…"
         do {
             let frames = try await landmarker.detectFrames(videoURL: videoURL, from: trimStart, through: trimEnd,
                                                            interval: 0.2) { value in
@@ -472,7 +480,7 @@ struct PoseCoachView: View {
             analysisFrames = frames
             analysis = scorer.analyze(frames: frames, stance: stance)
             progress = 0.90
-            progressMessage = "A preparar feedback a partir dos landmarks…"
+            progressMessage = "Preparing feedback from your movement…"
             coachNote = await feedback.coachingNote(frames: frames, stance: stance)
             progress = 1
             stage = .results
@@ -512,9 +520,9 @@ struct PoseCoachView: View {
     }
 
     private var localFeedback: String {
-        guard let analysis else { return "Não foi possível concluir a análise deste vídeo." }
+        guard let analysis else { return "We couldn’t finish analysing this video." }
         let suggestions = analysis.checks.filter { $0.status == .poor || $0.status == .improve }.map(\.detail)
-        if suggestions.isEmpty { return "Os pontos avaliados ficaram dentro dos intervalos desta rubrica inicial. Continua a praticar e compara vários take-offs." }
+        if suggestions.isEmpty { return "The movements we could assess were within the expected ranges. Keep practising and compare a few pop-ups." }
         return suggestions.joined(separator: " ")
     }
 
@@ -535,10 +543,10 @@ struct PoseCoachView: View {
 
     private func statusTitle(_ status: PoseTrafficLight) -> String {
         switch status {
-        case .good: "Bom"
-        case .improve: "A melhorar"
-        case .poor: "Rever"
-        case .unavailable: "Não avaliado"
+        case .good: "Good"
+        case .improve: "Improve"
+        case .poor: "Review"
+        case .unavailable: "Not assessed"
         }
     }
 
@@ -612,10 +620,10 @@ private struct TakeoffGuideAnimation: View {
         .padding(8)
         .background(LinearGradient(colors: [SurflyTheme.forecastTeal, SurflyTheme.primaryTeal], startPoint: .topLeading, endPoint: .bottomTrailing))
         .overlay(alignment: .bottom) {
-            Text("Deitado  →  pop-up  →  posição de surf")
+            Text("Lie down  →  Pop up  →  Surf stance")
                 .font(.caption.weight(.semibold)).foregroundStyle(.white)
                 .padding(.bottom, 10)
         }
-        .accessibilityLabel("Animação de um take-off em três fases, filmado de perfil")
+        .accessibilityLabel("Side view of a surfer lying down, popping up and settling into a surf stance")
     }
 }

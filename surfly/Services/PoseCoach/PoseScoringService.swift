@@ -28,15 +28,15 @@ struct PoseScoringService {
 
         let rise = Self.check(
             id: "rise",
-            title: "Subida do tronco",
+            title: "Torso lift",
             region: .torso,
             value: riseChange,
             goodAt: 30,
             improveAt: 12,
             higherIsBetter: true,
-            goodText: "O tronco sobe de forma clara durante o pop-up.",
-            improveText: "A subida do tronco está presente, mas podia ser mais marcada.",
-            poorText: "Neste excerto quase não se deteta a subida do tronco."
+            goodText: "Your torso rises clearly during the pop-up.",
+            improveText: "Your torso rises a little. Try lifting it further as you pop up.",
+            poorText: "Very little torso lift is visible in this clip."
         )
 
         let kneeAngles = finish.compactMap(Self.meanKneeAngle)
@@ -49,12 +49,12 @@ struct PoseScoringService {
         }()
         let knees = PoseCheck(
             id: "knees",
-            title: "Flexão dos joelhos",
+            title: "Knee bend",
             detail: Self.detail(for: kneeStatus,
-                                good: "Manténs os joelhos flexionados na posição final.",
-                                improve: "Experimenta terminar com os joelhos um pouco mais soltos.",
-                                poor: "A posição final parece demasiado estendida ou demasiado compacta.",
-                                unavailable: "Os joelhos não ficaram visíveis o suficiente para avaliar."),
+                                good: "You keep your knees bent in your final stance.",
+                                improve: "Try relaxing your knees a little as you settle into your stance.",
+                                poor: "Your knees look too straight or too deeply bent in your final stance.",
+                                unavailable: "Your knees weren’t visible enough to assess."),
             status: kneeStatus,
             region: .legs
         )
@@ -69,12 +69,12 @@ struct PoseScoringService {
         }()
         let balance = PoseCheck(
             id: "balance",
-            title: "Equilíbrio na posição final",
+            title: "Balance in your stance",
             detail: Self.detail(for: balanceStatus,
-                                good: "O tronco e a bacia mantêm-se estáveis no final.",
-                                improve: "Tenta estabilizar o tronco e a bacia depois de te levantares.",
-                                poor: "O tronco ou a bacia continuam a oscilar no final do excerto.",
-                                unavailable: "Não houve landmarks suficientes para avaliar o equilíbrio."),
+                                good: "Your torso and hips stay steady at the end.",
+                                improve: "Try to steady your torso and hips once you stand up.",
+                                poor: "Your torso or hips are still swaying at the end of the clip.",
+                                unavailable: "Too few body points were visible to assess balance."),
             status: balanceStatus,
             region: .balance
         )
@@ -89,12 +89,12 @@ struct PoseScoringService {
         }()
         let arms = PoseCheck(
             id: "arms",
-            title: "Posição dos braços",
+            title: "Arm position",
             detail: Self.detail(for: armStatus,
-                                good: "Os braços ficam próximos da linha dos ombros para ajudar no equilíbrio.",
-                                improve: "Experimenta manter os braços mais perto da altura dos ombros.",
-                                poor: "Os braços ficam muito afastados da altura dos ombros.",
-                                unavailable: "Os braços não ficaram visíveis o suficiente para avaliar."),
+                                good: "Your arms stay near shoulder height to help you balance.",
+                                improve: "Try keeping your arms closer to shoulder height.",
+                                poor: "Your arms are well above or below shoulder height.",
+                                unavailable: "Your arms weren’t visible enough to assess."),
             status: armStatus,
             region: .arms
         )
@@ -121,10 +121,10 @@ struct PoseScoringService {
     }
 
     private static let unavailableChecks = [
-        PoseCheck(id: "rise", title: "Subida do tronco", detail: "Não houve landmarks suficientes para avaliar.", status: .unavailable, region: .torso),
-        PoseCheck(id: "knees", title: "Flexão dos joelhos", detail: "Não houve landmarks suficientes para avaliar.", status: .unavailable, region: .legs),
-        PoseCheck(id: "balance", title: "Equilíbrio na posição final", detail: "Não houve landmarks suficientes para avaliar.", status: .unavailable, region: .balance),
-        PoseCheck(id: "arms", title: "Posição dos braços", detail: "Não houve landmarks suficientes para avaliar.", status: .unavailable, region: .arms)
+        PoseCheck(id: "rise", title: "Torso lift", detail: "Too few body points were visible to assess this movement.", status: .unavailable, region: .torso),
+        PoseCheck(id: "knees", title: "Knee bend", detail: "Too few body points were visible to assess this movement.", status: .unavailable, region: .legs),
+        PoseCheck(id: "balance", title: "Balance in your stance", detail: "Too few body points were visible to assess this movement.", status: .unavailable, region: .balance),
+        PoseCheck(id: "arms", title: "Arm position", detail: "Too few body points were visible to assess this movement.", status: .unavailable, region: .arms)
     ]
 
     private static func check(id: String, title: String, region: PoseRegion, value: Double,
@@ -139,7 +139,7 @@ struct PoseScoringService {
         }
         return PoseCheck(id: id, title: title,
                          detail: detail(for: status, good: goodText, improve: improveText, poor: poorText,
-                                        unavailable: "Não houve landmarks suficientes para avaliar."),
+                                        unavailable: "Too few body points were visible to assess this movement."),
                          status: status, region: region)
     }
 
