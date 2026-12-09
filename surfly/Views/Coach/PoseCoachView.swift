@@ -19,6 +19,12 @@ struct PoseCoachView: View {
     @State private var videoDuration: Double = 0
     @State private var player: AVPlayer?
     @State private var previewFrames: [PoseVideoFrame] = []
+    @State private var previewTask: Task<Void, Never>?
+    @State private var previewLoading = false
+    @State private var previewAttempted = false
+    @State private var previewRequestID = UUID()
+    @State private var previewStart: Double?
+    @State private var previewEnd: Double?
     @State private var analysisFrames: [PoseVideoFrame] = []
     @State private var analysis: PoseAnalysisResult?
     @State private var coachNote: String?
@@ -47,7 +53,7 @@ struct PoseCoachView: View {
             Group {
                 switch stage {
                 case .tutorial: tutorialScreen
-                case .preparing: processingScreen(title: "Preparing your video", subtitle: "Tracking body points on this iPhone…")
+                case .preparing: processingScreen(title: "Preparing your video", subtitle: "Checking the clip and preparing playback…")
                 case .review: reviewScreen
                 case .analyzing: processingScreen(title: "Analysing your pop-up", subtitle: progressMessage)
                 case .results: resultsScreen
@@ -93,6 +99,15 @@ struct PoseCoachView: View {
                 saveTask?.cancel()
                 resetForNewVideo()
             }
+            .onChange(of: isActive) { _, active in
+                if active, stage == .review, previewFrames.isEmpty, !previewLoading {
+                    refreshPreviewLandmarks()
+                } else if !active {
+                    previewTask?.cancel()
+                    previewRequestID = UUID()
+                    previewLoading = false
+                }
+            }
             .onReceive(clock) { _ in
                 guard isActive, isPlayingPreview, let player else { return }
                 let current = player.currentTime().seconds
@@ -104,6 +119,9 @@ struct PoseCoachView: View {
             }
             .onDisappear {
                 player?.pause()
+                previewTask?.cancel()
+                previewRequestID = UUID()
+                previewLoading = false
                 if stage == .analyzing || stage == .preparing { saveTask?.cancel() }
             }
             .alert("Couldn’t prepare the video", isPresented: Binding(
@@ -252,7 +270,7 @@ struct PoseCoachView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Review your clip")
                     .font(.title2.bold()).foregroundStyle(SurflyTheme.darkSlate)
-                Text("The dots track your movement. Adjust the start and end to include the full pop-up, up to 10 seconds.")
+                Text("Choose a short section that shows your full pop-up. Body points update when you finish adjusting it.")
                     .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
 
                 if let player {
@@ -260,7 +278,7 @@ struct PoseCoachView: View {
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
-                            Label("33 body points", systemImage: "figure.stand")
+                            Label(previewOverlayLabel, systemImage: "figure.stand")
                                 .font(.caption.weight(.semibold)).padding(8)
                                 .background(.black.opacity(0.65), in: Capsule()).foregroundStyle(.white)
                                 .padding(10)
@@ -274,6 +292,11 @@ struct PoseCoachView: View {
                     } label: {
                         Label(isPlayingPreview ? "Pause clip" : "Play clip", systemImage: isPlayingPreview ? "pause.fill" : "play.fill")
                     }.buttonStyle(.bordered)
+                    if previewLoading { ProgressView("Updating body points…").font(.caption) }
+                    else if previewFrames.isEmpty {
+                        Text(previewAttempted ? "No body points for this moment. Choose another section or analyse the clip anyway." : "Finish adjusting the clip to update body points.")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
                 }
 
                 SurflyCard {
@@ -286,7 +309,8 @@ struct PoseCoachView: View {
                         Text(timeLabel(trimStart)).font(.subheadline.monospacedDigit()).foregroundStyle(SurflyTheme.darkSlate)
                     }
                     Slider(value: $trimStart, in: startRange) { editing in
-                        if editing { player?.pause(); isPlayingPreview = false }
+                        if editing { stopPreviewForEditing() }
+                        else { refreshPreviewLandmarks() }
                     }
                     .tint(SurflyTheme.forecastTeal)
                     .accessibilityLabel("Clip start time")
@@ -303,7 +327,8 @@ struct PoseCoachView: View {
                         Text(timeLabel(max(0, trimEnd - trimStart))).font(.subheadline.monospacedDigit()).foregroundStyle(SurflyTheme.darkSlate)
                     }
                     Slider(value: $trimEnd, in: endRange) { editing in
-                        if editing { player?.pause(); isPlayingPreview = false }
+                        if editing { stopPreviewForEditing() }
+                        else { refreshPreviewLandmarks() }
                     }
                     .tint(SurflyTheme.forecastTeal)
                     .accessibilityLabel("Clip duration")
@@ -333,6 +358,7 @@ struct PoseCoachView: View {
         .onAppear {
             player?.pause()
             player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
+            if previewFrames.isEmpty && !previewLoading { refreshPreviewLandmarks() }
         }
     }
 
@@ -340,6 +366,12 @@ struct PoseCoachView: View {
     private var endRange: ClosedRange<Double> {
         let lower = min(videoDuration, trimStart + 0.25)
         return lower...max(lower, min(videoDuration, trimStart + PoseVideoStore.maximumAnalysisDuration))
+    }
+
+    private var previewOverlayLabel: String {
+        if previewLoading { return "Tracking this clip…" }
+        if !previewFrames.isEmpty { return "Body points preview" }
+        return previewAttempted ? "Body points unavailable" : "Adjust clip to preview points"
     }
 
     private var resultsScreen: some View {
@@ -485,11 +517,6 @@ struct PoseCoachView: View {
             player?.pause()
             stage = .preparing
             progress = 0
-            let frames = try await landmarker.detectFrames(videoURL: selectedURL, from: 0, through: duration, interval: 1.0) { value in
-                progress = value
-            }
-            guard !frames.isEmpty else { throw PoseCoachError.noUsableFrames }
-            previewFrames = frames
             await player?.seek(to: .zero)
             stage = .review
         } catch {
@@ -499,8 +526,57 @@ struct PoseCoachView: View {
         }
     }
 
+    private func stopPreviewForEditing() {
+        player?.pause()
+        isPlayingPreview = false
+        previewTask?.cancel()
+        previewRequestID = UUID()
+        previewLoading = false
+        previewAttempted = false
+        previewFrames = []
+        previewStart = nil
+        previewEnd = nil
+    }
+
+    private func refreshPreviewLandmarks() {
+        guard stage == .review, let videoURL, trimEnd > trimStart else { return }
+        previewTask?.cancel()
+        let requestID = UUID()
+        previewRequestID = requestID
+        let start = trimStart
+        let end = trimEnd
+        previewLoading = true
+        previewAttempted = false
+        previewFrames = []
+        previewStart = nil
+        previewEnd = nil
+        previewTask = Task {
+            do {
+                try await Task.sleep(for: .milliseconds(150))
+                let frames = try await landmarker.detectFrames(videoURL: videoURL, from: start, through: end,
+                                                               interval: 0.2) { _ in }
+                guard !Task.isCancelled, previewRequestID == requestID,
+                      stage == .review, self.videoURL == videoURL,
+                      trimStart == start, trimEnd == end else { return }
+                previewFrames = frames
+                previewStart = start
+                previewEnd = end
+                previewLoading = false
+                previewAttempted = true
+            } catch {
+                guard !Task.isCancelled, previewRequestID == requestID else { return }
+                previewLoading = false
+                previewAttempted = true
+            }
+        }
+    }
+
     private func startAnalysis() async {
         guard let videoURL, let stance, trimEnd > trimStart else { return }
+        let cachedFrames = previewStart == trimStart && previewEnd == trimEnd ? previewFrames : []
+        previewTask?.cancel()
+        previewRequestID = UUID()
+        previewLoading = false
         completedAnalysisID = UUID()
         analysisOwnerID = auth.userID
         historyRevision = auth.userID.map(PoseAnalysisHistoryService.revision(for:)) ?? 0
@@ -514,9 +590,15 @@ struct PoseCoachView: View {
         do {
             await player?.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
             try Task.checkCancellation()
-            let frames = try await landmarker.detectFrames(videoURL: videoURL, from: trimStart, through: trimEnd,
+            let frames: [PoseVideoFrame]
+            if cachedFrames.isEmpty {
+                frames = try await landmarker.detectFrames(videoURL: videoURL, from: trimStart, through: trimEnd,
                                                            interval: 0.2) { value in
-                progress = value * 0.85
+                    progress = value * 0.85
+                }
+            } else {
+                frames = cachedFrames
+                progress = 0.85
             }
             try Task.checkCancellation()
             guard !frames.isEmpty else { throw PoseCoachError.noUsableFrames }
@@ -581,6 +663,12 @@ struct PoseCoachView: View {
 
     private func clearCurrentVideo(keeping keep: URL?) {
         saveTask?.cancel()
+        previewTask?.cancel()
+        previewRequestID = UUID()
+        previewLoading = false
+        previewAttempted = false
+        previewStart = nil
+        previewEnd = nil
         player?.pause()
         isPlayingPreview = false
         if let videoURL, videoURL != keep { PoseVideoStore.remove(videoURL) }
