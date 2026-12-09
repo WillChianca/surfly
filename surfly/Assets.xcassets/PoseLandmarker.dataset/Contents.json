@@ -1,5 +1,10 @@
 {
-  "data" : "pose_landmarker_full.task",
+  "data" : [
+    {
+      "filename" : "pose_landmarker_full.task",
+      "idiom" : "universal"
+    }
+  ],
   "info" : {
     "author" : "xcode",
     "version" : 1
