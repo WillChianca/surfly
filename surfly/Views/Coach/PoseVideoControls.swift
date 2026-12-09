@@ -79,7 +79,7 @@ struct PosePlayerLayerView: UIViewRepresentable {
 struct PoseLandmarkOverlay: View {
     let frames: [PoseVideoFrame]
     let timeSeconds: Double
-    let regionStatuses: [PoseRegion: PoseTrafficLight]
+    let frameAssessments: [PoseFrameAssessment]?
 
     private let connections: [(Int, Int, PoseRegion)] = [
         (11, 12, .torso), (11, 23, .torso), (12, 24, .torso), (23, 24, .balance),
@@ -91,6 +91,9 @@ struct PoseLandmarkOverlay: View {
     var body: some View {
         GeometryReader { proxy in
             if let frame = closestFrame {
+                let statuses = frameAssessments.map { assessments in
+                    assessments.first { abs($0.timeSeconds - frame.timeSeconds) < 0.001 }?.regionStatuses ?? [:]
+                }
                 let canvasRect = fittedRect(videoWidth: frame.imageWidth, videoHeight: frame.imageHeight,
                                             container: proxy.size)
                 Canvas { context, _ in
@@ -100,12 +103,14 @@ struct PoseLandmarkOverlay: View {
                         var path = Path()
                         path.move(to: a)
                         path.addLine(to: b)
-                        context.stroke(path, with: .color(color(for: region)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        context.stroke(path, with: .color(color(for: region, statuses: statuses)),
+                                       style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     }
                     for (index, _) in frame.landmarks.enumerated() {
                         guard let center = location(index, in: frame, rect: canvasRect) else { continue }
                         let dot = CGRect(x: center.x - 4, y: center.y - 4, width: 8, height: 8)
-                        context.fill(Path(ellipseIn: dot), with: .color(color(for: region(for: index))))
+                        context.fill(Path(ellipseIn: dot),
+                                     with: .color(color(for: region(for: index), statuses: statuses)))
                     }
                 }
             }
@@ -142,9 +147,9 @@ struct PoseLandmarkOverlay: View {
         }
     }
 
-    private func color(for region: PoseRegion) -> Color {
-        guard !regionStatuses.isEmpty else { return .cyan }
-        return switch regionStatuses[region] ?? .unavailable {
+    private func color(for region: PoseRegion, statuses: [PoseRegion: PoseTrafficLight]?) -> Color {
+        guard let statuses else { return .cyan }
+        return switch statuses[region] ?? .unavailable {
         case .good: .green
         case .improve: .yellow
         case .poor: .red

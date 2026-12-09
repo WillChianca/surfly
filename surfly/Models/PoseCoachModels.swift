@@ -40,6 +40,12 @@ struct PoseCheck: Identifiable, Hashable, Sendable {
     let region: PoseRegion
 }
 
+struct PoseFrameAssessment: Hashable, Sendable {
+    let timeSeconds: Double
+    let score: Int?
+    let regionStatuses: [PoseRegion: PoseTrafficLight]
+}
+
 struct PoseAnalysisResult: Hashable, Sendable {
     let score: Int?
     let checks: [PoseCheck]
@@ -48,4 +54,5 @@ struct PoseAnalysisResult: Hashable, Sendable {
     let bestFrameScore: Int?
     let bestFrameTimeSeconds: Double?
     let assessedFrameCount: Int
+    let frameAssessments: [PoseFrameAssessment]
 }

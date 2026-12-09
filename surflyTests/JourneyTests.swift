@@ -144,6 +144,9 @@ final class JourneyTests: XCTestCase {
         XCTAssertNotNil(result.bestFrameScore)
         XCTAssertTrue((2.4...7.0).contains(result.bestFrameTimeSeconds ?? -1))
         XCTAssertGreaterThan(result.bestFrameScore ?? 0, result.score ?? 0)
+        XCTAssertEqual(result.frameAssessments.first?.regionStatuses[.arms], .poor)
+        XCTAssertEqual(result.frameAssessments.first(where: { abs($0.timeSeconds - 4.0) < 0.001 })?.regionStatuses[.arms], .good)
+        XCTAssertEqual(result.frameAssessments.last?.regionStatuses[.arms], .poor)
 
         let improvedEnding = (0..<50).map { index in
             frame(at: Double(index) * 0.2, goodStance: index >= 12)
@@ -151,15 +154,27 @@ final class JourneyTests: XCTestCase {
         let improved = PoseScoringService().analyze(frames: improvedEnding, stance: .regular)
         XCTAssertGreaterThan(improved.score ?? 0, result.score ?? 0)
 
-        let obscured = frames.enumerated().map { index, frame in
-            index.isMultiple(of: 2) ? frame : PoseVideoFrame(timeSeconds: frame.timeSeconds,
-                                                               imageWidth: frame.imageWidth,
-                                                               imageHeight: frame.imageHeight,
-                                                               landmarks: [])
+        let partlyVisible = frames.enumerated().map { index, frame in
+            (index < 4 || (12..<22).contains(index)) ? frame : PoseVideoFrame(timeSeconds: frame.timeSeconds,
+                                                                               imageWidth: frame.imageWidth,
+                                                                               imageHeight: frame.imageHeight,
+                                                                               landmarks: [])
         }
-        let insufficient = PoseScoringService().analyze(frames: obscured, stance: .regular)
+        let partial = PoseScoringService().analyze(frames: partlyVisible, stance: .regular)
+        XCTAssertNotNil(partial.score)
+        XCTAssertEqual(partial.usableFrameRatio, 0.28)
+        XCTAssertFalse(partial.frameAssessments.contains { abs($0.timeSeconds - 7.0) < 0.001 })
+
+        let mostlyMissing = frames.enumerated().map { index, frame in
+            index < 5 ? frame : PoseVideoFrame(timeSeconds: frame.timeSeconds,
+                                               imageWidth: frame.imageWidth,
+                                               imageHeight: frame.imageHeight,
+                                               landmarks: [])
+        }
+        let insufficient = PoseScoringService().analyze(frames: mostlyMissing, stance: .regular)
         XCTAssertNil(insufficient.score)
-        XCTAssertEqual(insufficient.usableFrameRatio, 0.5)
+        XCTAssertEqual(insufficient.usableFrameRatio, 0.1)
+        XCTAssertFalse(insufficient.frameAssessments.isEmpty)
     }
 
     func testLocationRejectsStaleInvalidAndInaccurateFixes() {

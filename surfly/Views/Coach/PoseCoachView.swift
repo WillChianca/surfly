@@ -40,7 +40,6 @@ struct PoseCoachView: View {
     @State private var progressMessage = ""
     @State private var isSavingStance = false
     @State private var isPlayingPreview = false
-    @State private var showingBestFrame = false
     @State private var showCamera = false
     @State private var errorMessage: String?
 
@@ -275,7 +274,8 @@ struct PoseCoachView: View {
                     .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
 
                 if let player {
-                    PoseVideoPreview(player: player, frames: previewFrames, regionStatuses: [:], isActive: isActive)
+                    PoseVideoPreview(player: player, frames: previewFrames,
+                                     frameAssessments: nil, isActive: isActive)
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
@@ -386,12 +386,12 @@ struct PoseCoachView: View {
 
                 if let player {
                     PoseVideoPreview(player: player, frames: analysisFrames,
-                                     regionStatuses: showingBestFrame ? (analysis?.regionStatuses ?? [:]) : [:],
+                                     frameAssessments: analysis?.frameAssessments ?? [],
                                      isActive: isActive)
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
-                            Label(showingBestFrame ? "Green · Good   Yellow · Improve   Red · Review" : "Body points across the clip",
+                            Label("Green · Good   Yellow · Improve   Red · Review",
                                   systemImage: "circle.lefthalf.filled")
                                 .font(.caption2.weight(.semibold)).padding(8)
                                 .background(.black.opacity(0.68), in: Capsule()).foregroundStyle(.white)
@@ -400,7 +400,6 @@ struct PoseCoachView: View {
                     Button {
                         if isPlayingPreview { player.pause(); isPlayingPreview = false }
                         else {
-                            showingBestFrame = false
                             player.seek(to: CMTime(seconds: trimStart, preferredTimescale: 600))
                             player.play(); isPlayingPreview = true
                         }
@@ -411,7 +410,6 @@ struct PoseCoachView: View {
                         Button("Show best frame") {
                             player.pause()
                             isPlayingPreview = false
-                            showingBestFrame = true
                             player.seek(to: CMTime(seconds: bestTime, preferredTimescale: 600))
                         }.buttonStyle(.bordered)
                     }
@@ -431,13 +429,17 @@ struct PoseCoachView: View {
                         }
                     }
                     if analysis?.score == nil {
-                        Text("We couldn’t calculate a reliable score. Film from the side with your head, torso and feet in frame.")
+                        Text("We couldn’t calculate a reliable clip score. Keep your full body visible for more of the selected clip.")
                             .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
                     } else if let bestScore = analysis?.bestFrameScore,
                               let bestTime = analysis?.bestFrameTimeSeconds {
                         Text("Best frame · \(bestScore)% at \(timeLabel(bestTime - trimStart)) into the clip")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(SurflyTheme.darkSlate)
                         Text("Clip score averages \(analysis?.assessedFrameCount ?? 0) frame assessments. Each frame score includes nearby movement.")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
+                    if let analysis, analysis.usableFrameRatio < 0.55 {
+                        Text("Only \(Int((analysis.usableFrameRatio * 100).rounded()))% of sampled frames had the body points needed for scoring. The estimate covers visible movement only.")
                             .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                     }
                 }
@@ -481,7 +483,6 @@ struct PoseCoachView: View {
             player?.pause()
             player?.seek(to: CMTime(seconds: analysis?.bestFrameTimeSeconds ?? trimStart, preferredTimescale: 600))
             isPlayingPreview = false
-            showingBestFrame = analysis?.bestFrameTimeSeconds != nil
         }
     }
 
@@ -745,7 +746,7 @@ struct PoseCoachView: View {
 private struct PoseVideoPreview: View {
     let player: AVPlayer
     let frames: [PoseVideoFrame]
-    let regionStatuses: [PoseRegion: PoseTrafficLight]
+    let frameAssessments: [PoseFrameAssessment]?
     let isActive: Bool
 
     var body: some View {
@@ -754,7 +755,7 @@ private struct PoseVideoPreview: View {
                 Color.black
                 PosePlayerLayerView(player: player)
                 PoseLandmarkOverlay(frames: frames, timeSeconds: player.currentTime().seconds,
-                                    regionStatuses: regionStatuses)
+                                    frameAssessments: frameAssessments)
             }
         }.background(Color.black)
     }

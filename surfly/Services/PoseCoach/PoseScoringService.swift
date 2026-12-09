@@ -1,7 +1,7 @@
 import Foundation
 
 struct PoseScoringService {
-    static let algorithmVersion = "pose-rubric-2"
+    static let algorithmVersion = "pose-rubric-3"
     private static let requiredLandmarks = [11, 12, 23, 24, 25, 26, 27, 28]
 
     func analyze(frames: [PoseVideoFrame], stance: SurfStance) -> PoseAnalysisResult {
@@ -10,7 +10,7 @@ struct PoseScoringService {
             Self.requiredLandmarks.allSatisfy { Self.visibility(of: $0, in: frame) >= 0.45 }
         }
         let ratio = Double(visibleFrames.count) / Double(frames.count)
-        guard ratio >= 0.55, visibleFrames.count >= 4 else {
+        guard visibleFrames.count >= 3 else {
             return PoseAnalysisResult(
                 score: nil,
                 checks: Self.unavailableChecks,
@@ -18,7 +18,8 @@ struct PoseScoringService {
                 usableFrameRatio: ratio,
                 bestFrameScore: nil,
                 bestFrameTimeSeconds: nil,
-                assessedFrameCount: visibleFrames.count
+                assessedFrameCount: 0,
+                frameAssessments: []
             )
         }
 
@@ -26,6 +27,7 @@ struct PoseScoringService {
         let baselineCount = max(2, min(5, ordered.count / 5))
         let baselineAngle = Self.mean(Array(ordered.prefix(baselineCount)).map(Self.torsoAngle).filter(\.isFinite))
         var frameScores: [Int] = []
+        var frameAssessments: [PoseFrameAssessment] = []
         var best: (result: PoseAnalysisResult, time: Double)?
 
         // Score every usable frame with its surrounding ~1 second of movement. This avoids
@@ -37,6 +39,9 @@ struct PoseScoringService {
             guard window.count >= 3,
                   window.last!.timeSeconds - window.first!.timeSeconds <= 1.4 else { continue }
             let candidate = assess(window: window, baselineAngle: baselineAngle, stance: stance)
+            frameAssessments.append(PoseFrameAssessment(timeSeconds: ordered[index].timeSeconds,
+                                                       score: candidate.score,
+                                                       regionStatuses: candidate.regionStatuses))
             guard let candidateScore = candidate.score else { continue }
             frameScores.append(candidateScore)
             if candidateScore > (best?.result.score ?? -1) {
@@ -44,17 +49,22 @@ struct PoseScoringService {
             }
         }
 
-        guard let best, !frameScores.isEmpty else {
+        // A short visible movement can still be scored. Keep the coverage ratio so the
+        // interface can say when the estimate covers only part of the selected clip.
+        guard ratio >= 0.15, visibleFrames.count >= 4, frameScores.count >= 4,
+              let best else {
             return PoseAnalysisResult(score: nil, checks: Self.unavailableChecks,
                                       regionStatuses: Dictionary(uniqueKeysWithValues: PoseRegion.allCases.map { ($0, .unavailable) }),
                                       usableFrameRatio: ratio, bestFrameScore: nil,
-                                      bestFrameTimeSeconds: nil, assessedFrameCount: 0)
+                                      bestFrameTimeSeconds: nil, assessedFrameCount: frameScores.count,
+                                      frameAssessments: frameAssessments)
         }
         let clipScore = Int(Self.mean(frameScores.map { Double($0) }).rounded())
         return PoseAnalysisResult(score: clipScore, checks: best.result.checks,
                                   regionStatuses: best.result.regionStatuses, usableFrameRatio: ratio,
                                   bestFrameScore: best.result.score, bestFrameTimeSeconds: best.time,
-                                  assessedFrameCount: frameScores.count)
+                                  assessedFrameCount: frameScores.count,
+                                  frameAssessments: frameAssessments)
     }
 
     private func assess(window: [PoseVideoFrame], baselineAngle: Double, stance: SurfStance) -> PoseAnalysisResult {
@@ -147,7 +157,8 @@ struct PoseScoringService {
         }
         return PoseAnalysisResult(score: score, checks: checks, regionStatuses: regions,
                                   usableFrameRatio: 1, bestFrameScore: nil,
-                                  bestFrameTimeSeconds: nil, assessedFrameCount: window.count)
+                                  bestFrameTimeSeconds: nil, assessedFrameCount: window.count,
+                                  frameAssessments: [])
     }
 
     private var unavailableResult: PoseAnalysisResult {
@@ -155,7 +166,8 @@ struct PoseScoringService {
                            checks: Self.unavailableChecks,
                            regionStatuses: Dictionary(uniqueKeysWithValues: PoseRegion.allCases.map { ($0, .unavailable) }),
                            usableFrameRatio: 0, bestFrameScore: nil,
-                           bestFrameTimeSeconds: nil, assessedFrameCount: 0)
+                           bestFrameTimeSeconds: nil, assessedFrameCount: 0,
+                           frameAssessments: [])
     }
 
     private static let unavailableChecks = [
