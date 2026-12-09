@@ -42,7 +42,7 @@ struct MainTabView: View {
                 iconName: "figure.surfing",
                 onLoginRedirectToHome: { selectedTab = .forecast }
             ) {
-                PoseCoachView()
+                PoseCoachView(isActive: selectedTab == .coach)
             }
             .tabItem {
                 Label("Coach", systemImage: "figure.surfing")

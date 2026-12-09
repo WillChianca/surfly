@@ -16,7 +16,7 @@ struct PoseCameraPicker: UIViewControllerRepresentable {
         picker.cameraCaptureMode = .video
         picker.cameraDevice = .rear
         picker.videoMaximumDuration = PoseVideoStore.maximumVideoDuration
-        picker.videoQuality = .typeHigh
+        picker.videoQuality = .typeMedium
         picker.delegate = context.coordinator
         return picker
     }
@@ -31,11 +31,11 @@ struct PoseCameraPicker: UIViewControllerRepresentable {
         func imagePickerController(_ picker: UIImagePickerController,
                                    didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
             let url = info[.mediaURL] as? URL
-            picker.dismiss(animated: true) { self.onPicked(url) }
+            onPicked(url)
         }
 
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            picker.dismiss(animated: true) { self.onPicked(nil) }
+            onPicked(nil)
         }
     }
 }

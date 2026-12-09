@@ -90,6 +90,7 @@ final class PoseLandmarkerService {
             let landmarker = try PoseLandmarker(options: options)
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: videoURL))
             generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 720, height: 720)
             generator.requestedTimeToleranceBefore = .zero
             generator.requestedTimeToleranceAfter = .zero
 

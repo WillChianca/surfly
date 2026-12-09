@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import PhotosUI
 internal import CoreLocation
 import EventKit

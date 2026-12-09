@@ -427,6 +427,7 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Surfly records a short surf take-off video so MediaPipe can analyze body landmarks on this iPhone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Surfly records audio when you choose to film a surf take-off video. The video stays on this iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -465,6 +466,7 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Surfly records a short surf take-off video so MediaPipe can analyze body landmarks on this iPhone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Surfly records audio when you choose to film a surf take-off video. The video stays on this iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

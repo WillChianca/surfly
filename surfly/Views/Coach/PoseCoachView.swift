@@ -7,9 +7,11 @@ import SwiftData
 import UniformTypeIdentifiers
 
 struct PoseCoachView: View {
+    let isActive: Bool
     @EnvironmentObject private var auth: AuthViewModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var stage: Stage = .tutorial
     @State private var stance: SurfStance?
     @State private var selectedPhoto: PhotosPickerItem?
@@ -62,8 +64,9 @@ struct PoseCoachView: View {
                 }
             }
             .tint(SurflyTheme.primaryTeal)
-            .sheet(isPresented: $showCamera) {
+            .fullScreenCover(isPresented: $showCamera) {
                 PoseCameraPicker { picked in
+                    showCamera = false
                     guard let picked else { return }
                     Task { await loadVideo(picked, copyToAppStorage: true) }
                 }.ignoresSafeArea()
@@ -91,7 +94,7 @@ struct PoseCoachView: View {
                 resetForNewVideo()
             }
             .onReceive(clock) { _ in
-                guard isPlayingPreview, let player else { return }
+                guard isActive, isPlayingPreview, let player else { return }
                 let current = player.currentTime().seconds
                 if current.isFinite, current >= trimEnd {
                     player.pause()
@@ -117,7 +120,7 @@ struct PoseCoachView: View {
     private var tutorialScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                TakeoffGuideAnimation()
+                TakeoffGuideAnimation(isActive: isActive && scenePhase == .active)
                     .frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: 22))
 
@@ -133,7 +136,8 @@ struct PoseCoachView: View {
                 choiceLayout {
                     Button {
                         guard stance != nil else { return }
-                        guard UIImagePickerController.isSourceTypeAvailable(.camera) else {
+                        guard UIImagePickerController.isSourceTypeAvailable(.camera),
+                              UIImagePickerController.availableMediaTypes(for: .camera)?.contains(UTType.movie.identifier) == true else {
                             errorMessage = PoseCoachError.cameraUnavailable.localizedDescription
                             return
                         }
@@ -252,7 +256,7 @@ struct PoseCoachView: View {
                     .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
 
                 if let player {
-                    PoseVideoPreview(player: player, frames: previewFrames, regionStatuses: [:])
+                    PoseVideoPreview(player: player, frames: previewFrames, regionStatuses: [:], isActive: isActive)
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
@@ -343,7 +347,7 @@ struct PoseCoachView: View {
 
                 if let player {
                     PoseVideoPreview(player: player, frames: analysisFrames,
-                                     regionStatuses: analysis?.regionStatuses ?? [:])
+                                     regionStatuses: analysis?.regionStatuses ?? [:], isActive: isActive)
                         .frame(height: 245)
                         .clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .topLeading) {
@@ -475,7 +479,7 @@ struct PoseCoachView: View {
             player?.pause()
             stage = .preparing
             progress = 0
-            let frames = try await landmarker.detectFrames(videoURL: selectedURL, from: 0, through: duration, interval: 0.5) { value in
+            let frames = try await landmarker.detectFrames(videoURL: selectedURL, from: 0, through: duration, interval: 1.0) { value in
                 progress = value
             }
             guard !frames.isEmpty else { throw PoseCoachError.noUsableFrames }
@@ -622,9 +626,10 @@ private struct PoseVideoPreview: View {
     let player: AVPlayer
     let frames: [PoseVideoFrame]
     let regionStatuses: [PoseRegion: PoseTrafficLight]
+    let isActive: Bool
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+        TimelineView(.animation(minimumInterval: 0.1, paused: !isActive)) { _ in
             ZStack {
                 Color.black
                 PosePlayerLayerView(player: player)
@@ -636,6 +641,8 @@ private struct PoseVideoPreview: View {
 }
 
 private struct TakeoffGuideAnimation: View {
+    let isActive: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let poses: [[CGPoint]] = [
         [CGPoint(x: 0.18, y: 0.61), CGPoint(x: 0.28, y: 0.62), CGPoint(x: 0.23, y: 0.57), CGPoint(x: 0.19, y: 0.68),
          CGPoint(x: 0.24, y: 0.57), CGPoint(x: 0.20, y: 0.67), CGPoint(x: 0.46, y: 0.63), CGPoint(x: 0.58, y: 0.64),
@@ -649,7 +656,7 @@ private struct TakeoffGuideAnimation: View {
     ]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: false)) { context in
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isActive || reduceMotion)) { context in
             let position = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3.6) / 1.2
             let first = Int(position) % poses.count
             let second = (first + 1) % poses.count
