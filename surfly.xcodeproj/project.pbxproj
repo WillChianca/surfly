@@ -8,11 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		1753A13E30BE016B00110E50 /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A13D30BE016B00110E50 /* FirebaseAILogic */; };
-		81C756674695482997731293 /* MediaPipeTasksVision in Frameworks */ = {isa = PBXBuildFile; productRef = CC5646688B19495499217C1C /* MediaPipeTasksVision */; };
 		1753A14030BE016B00110E50 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A13F30BE016B00110E50 /* FirebaseAppCheck */; };
 		1753A14230BE016B00110E50 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14130BE016B00110E50 /* FirebaseAuth */; };
 		1753A14430BE016B00110E50 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14330BE016B00110E50 /* FirebaseCore */; };
 		1753A14630BE016B00110E50 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 1753A14530BE016B00110E50 /* FirebaseFirestore */; };
+		81C756674695482997731293 /* MediaPipeTasksVision in Frameworks */ = {isa = PBXBuildFile; productRef = CC5646688B19495499217C1C /* MediaPipeTasksVision */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -427,8 +427,8 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Surfly records a short surf take-off video so MediaPipe can analyze body landmarks on this iPhone.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Surfly records audio when you choose to film a surf take-off video. The video stays on this iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Surfly records audio when you choose to film a surf take-off video. The video stays on this iPhone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -440,7 +440,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bernardoneto.surfly;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maria.surfly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -466,8 +466,8 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Surfly reads and updates the surf lessons you link to My Schedule. Other events are not added to your history unless you select them for import.";
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Surfly adds the surf lessons and reminders you choose to your calendar.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Surfly records a short surf take-off video so MediaPipe can analyze body landmarks on this iPhone.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Surfly records audio when you choose to film a surf take-off video. The video stays on this iPhone.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Surfly uses your location to find the closest listed surf beach and calculate its distance.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Surfly records audio when you choose to film a surf take-off video. The video stays on this iPhone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -479,7 +479,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.bernardoneto.surfly;
+				PRODUCT_BUNDLE_IDENTIFIER = com.maria.surfly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -613,14 +613,6 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		FB4F437A3C3E41AAACEFCBA5 /* XCRemoteSwiftPackageReference "mediapipe" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/google-ai-edge/mediapipe";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 1.3.0;
-			};
-		};
 		1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
@@ -629,14 +621,17 @@
 				minimumVersion = 13.1.1;
 			};
 		};
+		FB4F437A3C3E41AAACEFCBA5 /* XCRemoteSwiftPackageReference "mediapipe" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google-ai-edge/mediapipe";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.3.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		CC5646688B19495499217C1C /* MediaPipeTasksVision */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = FB4F437A3C3E41AAACEFCBA5 /* XCRemoteSwiftPackageReference "mediapipe" */;
-			productName = MediaPipeTasksVision;
-		};
 		1753A13D30BE016B00110E50 /* FirebaseAILogic */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
@@ -661,6 +656,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 1753A13C30BE016B00110E50 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFirestore;
+		};
+		CC5646688B19495499217C1C /* MediaPipeTasksVision */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FB4F437A3C3E41AAACEFCBA5 /* XCRemoteSwiftPackageReference "mediapipe" */;
+			productName = MediaPipeTasksVision;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
