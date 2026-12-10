@@ -260,11 +260,54 @@ Firebase e MediaPipe são dependências Swift Package Manager. As versões resol
 
 Em Debug, o código utiliza o fornecedor de depuração do App Check. Registar o token dessa instalação no Firebase Console para testar os serviços protegidos. Não publicar tokens de depuração ou credenciais de serviço.
 
-Em Release, o código seleciona App Attest em dispositivos compatíveis e DeviceCheck como alternativa. Antes de distribuir, verificar capability, entitlements, assinatura e registo dos fornecedores no Firebase Console. Os ficheiros de entitlements presentes no repositório estão vazios. O sucesso em Debug não confirma a configuração de Release.
+Em Release, o código seleciona App Attest em dispositivos compatíveis e DeviceCheck como alternativa. O ficheiro `surfly/surfly.entitlements` inclui o ambiente App Attest `production`. O ficheiro Debug permanece separado. Antes de distribuir, ativar a capability App Attest para o identificador da aplicação no Apple Developer, verificar Signing & Capabilities no Xcode e atualizar o provisioning profile. Confirmar no arquivo assinado que o entitlement está presente. O sucesso em Debug não confirma atestação de produção.
 
 As regras de Firestore limitam o acesso ao perfil ao respetivo utilizador autenticado. A publicação das regras e a aplicação de App Check no servidor devem ser verificadas no projeto Firebase utilizado.
 
 Consultar a [configuração oficial de App Check com App Attest](https://firebase.google.com/docs/app-check/ios/app-attest-provider) e o [fornecedor de depuração](https://firebase.google.com/docs/app-check/ios/debug-provider).
+
+### Eliminação de conta e preparação do backend
+
+A opção **Delete account** está no perfil. Pede a palavra-passe atual e uma confirmação destrutiva. A aplicação volta a autenticar o utilizador antes de iniciar a eliminação.
+
+O fluxo apaga aulas, checklists, sessões e análises desse utilizador neste dispositivo. Mantém favoritos e preferências partilhados, os dados das outras contas e os eventos existentes no Apple Calendar. Depois solicita a eliminação do perfil cloud e da conta Firebase Authentication.
+
+O backend em `functions/` utiliza Cloud Functions, Firebase Admin e App Check. A identidade vem exclusivamente do token autenticado, nunca de um UID enviado no pedido. A função exige autenticação recente, remove o documento de perfil e os seus descendentes e só depois elimina Authentication.
+
+Um pedido aceite fica em fila e é repetido pelo worker a cada cinco minutos em caso de falha. A aplicação guarda localmente a referência para permitir continuar após reiniciar. Durante o processo, impede novos registos pessoais. Um bloqueio temporário em Firestore impede que clientes com tokens antigos recriem o perfil. Esse bloqueio fica elegível para limpeza após duas horas.
+
+O recibo concluído contém apenas o estado, sem UID nem email, e é removido quando a aplicação confirma que terminou a limpeza local. Se a confirmação não chegar, esse recibo mínimo pode permanecer para permitir recuperar o estado mais tarde. O pedido pendente contém o UID necessário para executar a eliminação. A referência aleatória do recibo não deve ser divulgada.
+
+Não existe eliminação remota dos registos locais de outros dispositivos, nem uma garantia de apagamento dos registos operacionais de fornecedores externos.
+
+**A implementação não foi publicada no Firebase. As operações de produção exigem aprovação explícita.** Para preparar e validar localmente, usar Node.js 22.
+
+```sh
+cd functions
+npm ci
+npm test
+npm run check
+```
+
+Após aprovação para publicação, um responsável pelo projeto deve executar os passos seguintes.
+
+1. Confirmar o projeto Firebase de destino, faturação compatível com Cloud Functions e disponibilidade de Cloud Scheduler.
+2. Verificar as permissões da identidade de serviço para gerir utilizadores Authentication e documentos Firestore, sem usar uma conta de serviço no cliente iOS.
+3. Rever e publicar `firestore.rules`. As regras continuam a negar eliminação direta de perfis pelo cliente e acrescentam a proibição de acesso a perfis com eliminação em curso.
+4. Publicar `requestAccountDeletion`, `accountDeletionStatus`, `acknowledgeAccountDeletion` e `processAccountDeletions`, na região `us-central1`.
+5. Confirmar que os três endpoints callable exigem App Check, que o worker está agendado e que não existem regras de acesso público às coleções de pedidos e bloqueios.
+6. Testar primeiro num projeto Firebase de teste, incluindo falhas de ligação, pedidos repetidos, duas contas e recuperação após reiniciar a app.
+
+O cliente usa o protocolo HTTPS callable através de URLSession, com ID token no pedido destrutivo e App Check em todos os endpoints. Os endpoints de estado e confirmação não exigem Authentication porque a conta já pode ter sido eliminada. Apenas devolvem o estado associado a um recibo aleatório, ou removem um recibo já concluído; não eliminam contas nem revelam dados pessoais.
+
+Os comandos de publicação a rever, sem execução automática, são os seguintes.
+
+```sh
+firebase deploy --only firestore:rules --project ID_DO_PROJETO
+firebase deploy --only functions:requestAccountDeletion,functions:accountDeletionStatus,functions:acknowledgeAccountDeletion,functions:processAccountDeletions --project ID_DO_PROJETO
+```
+
+Não desativar App Check nem publicar o fornecedor Debug em Release. Confirmar os fornecedores registados e a aplicação de App Check no Firebase Console. Validar o Advisor e o Coach num iPhone com uma compilação Release corretamente assinada.
 
 ### Modelo de análise corporal
 
@@ -320,7 +363,7 @@ Os comandos são instruções de execução. Este README não constitui evidênc
 - O histórico de aulas e análises é local, sem sincronização entre dispositivos.
 - A conta de escola não representa verificação da escola nem gestão multiutilizador.
 - A apresentação está definida para o modo claro.
-- Existe eliminação do histórico do Coach, mas ainda não existe um fluxo completo de eliminação da conta na aplicação.
+- A eliminação da conta está implementada no cliente e no backend do repositório, mas depende da publicação e validação das funções e regras.
 - A distribuição pública exige validação da configuração de Release e dos fluxos reais em dispositivo.
 
 Não existe um ficheiro de licença do projeto na raiz do repositório. Consultar as condições das dependências, dos modelos e dos fornecedores de dados antes de redistribuir o projeto ou os seus recursos.

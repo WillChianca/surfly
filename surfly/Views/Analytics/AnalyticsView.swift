@@ -155,6 +155,17 @@ struct AnalyticsView: View {
                     Text("One scored analysis so far. More comparable analyses are needed to show progression.")
                         .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 } else if comparableAnalyses.count > 1 {
+                    let sameDay = comparableAnalyses.first.map { first in
+                        comparableAnalyses.allSatisfy { Calendar.current.isDate($0.completedAt, inSameDayAs: first.completedAt) }
+                    } ?? false
+                    let shortPeriod = comparableAnalyses.first.flatMap { first in
+                        comparableAnalyses.last.map { $0.completedAt.timeIntervalSince(first.completedAt) <= 48 * 3600 }
+                    } ?? false
+                    if shortPeriod, let first = comparableAnalyses.first?.completedAt, let last = comparableAnalyses.last?.completedAt {
+                        Text(sameDay ? first.formatted(date: .abbreviated, time: .omitted)
+                             : "\(first.formatted(date: .abbreviated, time: .omitted)) – \(last.formatted(date: .abbreviated, time: .omitted))")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
                     Chart(comparableAnalyses) { record in
                         LineMark(x: .value("Date", record.completedAt), y: .value("Estimated score", record.estimatedScore ?? 0))
                             .foregroundStyle(SurflyTheme.forecastTeal)
@@ -165,7 +176,13 @@ struct AnalyticsView: View {
                     .chartXAxis {
                         AxisMarks(values: .automatic(desiredCount: 3)) {
                             AxisGridLine()
-                            AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                            if sameDay {
+                                AxisValueLabel(format: .dateTime.hour().minute())
+                            } else if shortPeriod {
+                                AxisValueLabel(format: .dateTime.day().month(.abbreviated).hour().minute())
+                            } else {
+                                AxisValueLabel(format: .dateTime.day().month(.abbreviated).year())
+                            }
                         }
                     }
                     .chartYAxisLabel("Estimated score (%)")

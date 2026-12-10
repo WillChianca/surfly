@@ -10,6 +10,7 @@ struct RegisterView: View {
     @State private var confirmPassword = ""
     @State private var accountType: AccountType = .surfer
     @State private var surfStance: SurfStance?
+    @State private var flowID = UUID()
     
     var onRegisterSuccess: (() -> Void)? = nil
     
@@ -90,9 +91,10 @@ struct RegisterView: View {
                 
                 Button {
                     Task {
+                        let requestFlow = flowID
                         if await authVM.register(name: name, email: email, password: password, confirmPassword: confirmPassword,
                                                  type: accountType, stance: accountType == .surfer ? surfStance : nil) {
-                            onRegisterSuccess?()
+                            if authVM.authenticationFlowID == requestFlow { onRegisterSuccess?() }
                         }
                     }
                 } label: {
@@ -115,6 +117,8 @@ struct RegisterView: View {
             .padding(24)
         }
         .background(SurflyTheme.background.ignoresSafeArea())
+        .onAppear { flowID = authVM.beginAuthenticationFlow() }
+        .onDisappear { authVM.endAuthenticationFlow(flowID) }
     }
     
     private func inputField(title: String, icon: String, placeholder: String, text: Binding<String>, isEmail: Bool = false) -> some View {

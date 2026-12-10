@@ -20,6 +20,10 @@ struct MainTabView: View {
     @State private var selectedTab: SurflyTab = .forecast
     
     var body: some View {
+        Group {
+        if authVM.accountDeletionPending {
+            NavigationStack { AccountDeletionView() }
+        } else {
         TabView(selection: $selectedTab) {
             // TAB 1: Forecast (Home) - Público
             ForecastHomeView(onExploreMap: { selectedTab = .map })
@@ -77,6 +81,8 @@ struct MainTabView: View {
             }
             .tag(SurflyTab.schedule)
         }
+        }
+        }
         .tint(SurflyTheme.primaryTeal)
         .environmentObject(authVM)
         .environmentObject(beaches)
@@ -107,6 +113,12 @@ struct MainTabView: View {
         .onChange(of: authVM.userID) { old, new in
             if old != nil && new != old { selectedTab = .forecast; calendar.error = nil }
         }
+        .alert("Account deleted", isPresented: Binding(
+            get: { authVM.accountDeletionNotice != nil },
+            set: { if !$0 { authVM.accountDeletionNotice = nil } }
+        )) {
+            Button("Done") { authVM.accountDeletionNotice = nil }
+        } message: { Text(authVM.accountDeletionNotice ?? "") }
     }
 }
 

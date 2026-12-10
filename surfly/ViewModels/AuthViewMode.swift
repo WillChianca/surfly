@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import SwiftUI
 import FirebaseAuth
+import SwiftData
 
 @MainActor
 class AuthViewModel: ObservableObject {
@@ -23,6 +24,26 @@ class AuthViewModel: ObservableObject {
     private var profileRevision = UUID()
     private var registering = false
     private var pendingRegistrationUID: String?
+    @Published private(set) var accountDeletionPending = AccountDeletionJournal.load() != nil
+    @Published private(set) var isDeletingAccount = false
+    @Published private(set) var accountDeletionError: String?
+    @Published private(set) var accountDeletionMessage: String?
+    @Published var accountDeletionNotice: String?
+    private var deletionJournal = AccountDeletionJournal.load()
+    private(set) var authenticationFlowID = UUID()
+
+    @discardableResult
+    func beginAuthenticationFlow() -> UUID {
+        authenticationFlowID = UUID()
+        errorMessage = nil
+        return authenticationFlowID
+    }
+
+    func endAuthenticationFlow(_ id: UUID) {
+        guard authenticationFlowID == id else { return }
+        authenticationFlowID = UUID()
+        errorMessage = nil
+    }
 
     init(preview: Bool = false) {
         guard !preview, ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
@@ -36,6 +57,16 @@ class AuthViewModel: ObservableObject {
     }
 
     private func apply(_ user: User?) {
+        if let deletionJournal {
+            // Freeze application writes while retaining the SDK's Auth credential for cleanup.
+            userID = nil
+            isAuthenticated = user != nil
+            currentUserEmail = deletionJournal.email
+            photoData = nil
+            profileReady = false
+            profileTask?.cancel()
+            return
+        }
         let changed = userID != user?.uid
         userID = user?.uid
         isAuthenticated = user != nil
@@ -50,7 +81,7 @@ class AuthViewModel: ObservableObject {
     }
 
     func reloadProfile() async {
-        guard let uid = userID else { return }
+        guard !accountDeletionPending, let uid = userID else { return }
         let revision = UUID()
         profileRevision = revision
         profileLoading = true
@@ -86,6 +117,7 @@ class AuthViewModel: ObservableObject {
     }
 
     func signIn(email: String, password: String) async {
+        let flowID = authenticationFlowID
         errorMessage = nil
         guard !email.isEmpty, !password.isEmpty else { errorMessage = "Enter your email and password."; return }
         isLoading = true
@@ -94,11 +126,14 @@ class AuthViewModel: ObservableObject {
             let result = try await Auth.auth().signIn(withEmail: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
             pendingRegistrationUID = nil
             apply(result.user)
-        } catch { errorMessage = error.localizedDescription }
+        } catch {
+            if flowID == authenticationFlowID { errorMessage = error.localizedDescription }
+        }
     }
 
     /// Success means both the Auth account AND its selected type were persisted remotely.
     func register(name: String, email: String, password: String, confirmPassword: String, type: AccountType, stance: SurfStance?) async -> Bool {
+        let flowID = authenticationFlowID
         errorMessage = nil
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -127,8 +162,10 @@ class AuthViewModel: ObservableObject {
             surfStance = stance
             return true
         } catch {
-            errorMessage = pendingRegistrationUID == nil ? error.localizedDescription
-                : "Your account was created, but your profile couldn’t be saved. Try again with the same account to finish setting it up."
+            if flowID == authenticationFlowID {
+                errorMessage = pendingRegistrationUID == nil ? error.localizedDescription
+                    : "Your account was created, but your profile couldn’t be saved. Try again with the same account to finish setting it up."
+            }
             return false
         }
     }
@@ -176,7 +213,97 @@ class AuthViewModel: ObservableObject {
         }
     }
 
+    func deleteAccount(password: String, container: ModelContainer) async {
+        guard !isDeletingAccount, !isLoading else { return }
+        isDeletingAccount = true
+        accountDeletionError = nil
+        accountDeletionMessage = nil
+        defer { isDeletingAccount = false }
+        let service = AccountDeletionService()
+        do {
+            if let journal = deletionJournal {
+                let state = try await service.status(requestID: journal.requestID)
+                try AccountLocalData.delete(ownerID: journal.ownerID, container: container)
+                if state == .completed {
+                    try await finishAccountDeletion()
+                    return
+                }
+                if state == .pending {
+                    accountDeletionMessage = "Your request is accepted. Deletion continues securely on the server. Check again in a few minutes."
+                    return
+                }
+            }
+            guard !password.isEmpty else {
+                accountDeletionError = "Enter your current password to confirm the deletion request."
+                return
+            }
+            let user: User
+            if let current = Auth.auth().currentUser {
+                guard deletionJournal == nil || deletionJournal?.ownerID == current.uid else {
+                    accountDeletionError = "Sign in with the account that requested deletion."
+                    return
+                }
+                user = current
+            } else if let journal = deletionJournal {
+                user = try await Auth.auth().signIn(withEmail: journal.email, password: password).user
+                guard user.uid == journal.ownerID else { throw AccountDeletionService.DeletionFailure.unavailable }
+            } else { throw AccountDeletionService.DeletionFailure.unavailable }
+            guard let email = user.email else { throw AccountDeletionService.DeletionFailure.unavailable }
+            _ = try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: email, password: password))
+            guard Auth.auth().currentUser?.uid == user.uid else { throw AccountDeletionService.DeletionFailure.unavailable }
+            let journal = deletionJournal ?? AccountDeletionJournal(ownerID: user.uid, email: email, requestID: UUID().uuidString)
+            // Confirm the protected backend is reachable before removing local records.
+            _ = try await service.status(requestID: journal.requestID)
+            try journal.persist()
+            deletionJournal = journal
+            accountDeletionPending = true
+            let loadingProfile = profileTask
+            loadingProfile?.cancel()
+            profileRevision = UUID()
+            userID = nil
+            profileReady = false
+            profileLoading = false
+            profileMessage = nil
+            photoData = nil
+            currentUserEmail = email
+            currentUserName = "Surfer"
+            accountType = nil
+            surfStance = nil
+            await loadingProfile?.value
+            profileTask = nil
+            try AccountLocalData.delete(ownerID: journal.ownerID, container: container)
+            let state = try await service.request(requestID: journal.requestID, user: user)
+            if state == .completed {
+                try AccountLocalData.delete(ownerID: journal.ownerID, container: container)
+                try await finishAccountDeletion()
+            }
+            else {
+                accountDeletionMessage = "Your request is accepted. Deletion continues securely on the server. Check again in a few minutes."
+            }
+        } catch {
+            accountDeletionError = accountDeletionPending
+                ? "Deletion could not be confirmed. Some data may already be removed. Check your connection and retry here. Do not create another account to finish this request."
+                : "Could not confirm your password or start deletion. Check your password and connection, then try again."
+        }
+    }
+
+    private func finishAccountDeletion() async throws {
+        let receipt = deletionJournal?.requestID
+        try Auth.auth().signOut()
+        AccountDeletionJournal.clear()
+        deletionJournal = nil
+        accountDeletionPending = false
+        pendingRegistrationUID = nil
+        accountDeletionMessage = nil
+        accountDeletionError = nil
+        errorMessage = nil
+        apply(nil)
+        accountDeletionNotice = "Your account and cloud profile were deleted. Personal records on this device were removed. Apple Calendar events were kept."
+        if let receipt { try? await AccountDeletionService().acknowledge(requestID: receipt) }
+    }
+
     func signOut() {
+        guard !accountDeletionPending, !isDeletingAccount else { return }
         do {
             try Auth.auth().signOut()
             pendingRegistrationUID = nil

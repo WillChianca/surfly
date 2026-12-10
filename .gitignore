@@ -17,3 +17,5 @@ SKILL.md
 
 # Local project documentation
 /docs/
+functions/node_modules/
+functions/.env*

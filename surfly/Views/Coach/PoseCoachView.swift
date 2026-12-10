@@ -105,6 +105,7 @@ struct PoseCoachView: View {
             .onChange(of: auth.userID) { _, _ in
                 saveTask?.cancel()
                 resetForNewVideo()
+                stance = auth.surfStance
             }
             .onChange(of: isActive) { _, active in
                 if active, stage == .review, previewFrames.isEmpty, !previewLoading {
@@ -125,6 +126,7 @@ struct PoseCoachView: View {
                 }
             }
             .onDisappear {
+                if auth.accountDeletionPending { resetForNewVideo() }
                 player?.pause()
                 previewTask?.cancel()
                 previewRequestID = UUID()
@@ -541,7 +543,9 @@ struct PoseCoachView: View {
                 ProgressView(value: progress).tint(SurflyTheme.forecastTeal).padding(.horizontal, 40)
                 Text("\(Int(progress * 100))%").font(.caption.monospacedDigit()).foregroundStyle(SurflyTheme.mutedText)
             }
-            Text("Your video stays on this iPhone. Only selected body points are sent for written feedback.")
+            Text(stage == .preparing
+                 ? "The video file is prepared on this iPhone."
+                 : "Your video file stays on this iPhone. Sampled body points, frame times and stance are sent to Google Gemini through Firebase AI Logic for written feedback.")
                 .font(.caption).foregroundStyle(SurflyTheme.mutedText).multilineTextAlignment(.center).padding(.horizontal, 36)
             Spacer()
         }.frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -83,6 +83,11 @@ struct ProfileView: View {
                                 .frame(maxWidth: .infinity).padding(17)
                         }.foregroundStyle(SurflyTheme.accentCoralText).background(SurflyTheme.alertCoral, in: RoundedRectangle(cornerRadius: 16))
                             .disabled(auth.isLoading)
+                        NavigationLink { AccountDeletionView() } label: {
+                            Label("Delete account", systemImage: "trash")
+                                .font(.subheadline).frame(minHeight: 44)
+                        }.foregroundStyle(SurflyTheme.accentCoralText)
+                            .disabled(auth.isLoading)
                     }
                     if let error = auth.errorMessage { Text(error).font(.caption).foregroundStyle(SurflyTheme.accentCoralText) }
                     Text("SURFLY · MAKE TIME FOR THE OCEAN").font(.caption2.weight(.medium)).tracking(1.5).foregroundStyle(SurflyTheme.mutedText)
@@ -260,12 +265,20 @@ private struct ProfileDataView: View {
             Section("On this device") {
                 Text("Lessons, checklists and session history stay on this device, separately for each account. Logging out keeps them for your next sign-in. Beach favourites and preferences are shared on this device.")
                 Text("AI Coach history is also saved on this device for your account. Original videos are not saved to Coach history.")
+                Text("Saved analyses include the estimated clip score, best-frame summary, stance, clip duration, tracking coverage, movement assessments, written feedback and scoring-method version. Videos use temporary files on this device.")
                 Button("Delete AI Coach history", role: .destructive) { showDeleteConfirmation = true }
                 if let coachHistoryMessage { Text(coachHistoryMessage).font(.footnote).foregroundStyle(SurflyTheme.mutedText) }
             }
             Section("Forecast and search") {
                 Text("Apple Maps searches for beaches. Open-Meteo receives the selected beach coordinates for its forecasts. Gemini only receives forecast candidates when AI suggestions are enabled.")
                 Link("Open-Meteo data sources", destination: URL(string: "https://open-meteo.com/en/docs/marine-weather-api")!)
+            }
+            Section("AI Coach and written feedback") {
+                Text("MediaPipe detects body landmarks and the app calculates movement scores on this iPhone. The video file is not sent for written feedback.")
+                Text("A sample of up to 24 frames of selected body landmarks is sent to Google's Gemini service through Firebase AI Logic. It includes point coordinates and visibility, frame times and your selected stance. Gemini uses this to provide written movement feedback.")
+                Text("This transmission happens when you analyse a clip. The AI Surf Advisor setting controls forecast suggestions only. If written AI feedback is unavailable, the Coach uses its local movement assessments.")
+                Text("Delete AI Coach history above to remove its records for this account on this device. Delete account in My profile removes your Firebase account and cloud profile, plus personal records on this device. It keeps existing Apple Calendar events. Other devices' local records are not remotely erased.")
+                Text("Temporary server deletion requests support retries. Completed receipts contain only deletion status, without your account identifier, and are removed when the app acknowledges completion. If that acknowledgement fails, the minimal receipt may remain. A short-lived account lock blocks stale profile writes during cleanup.")
             }
         }
         .font(.subheadline).lineSpacing(4).listRowSpacing(8)

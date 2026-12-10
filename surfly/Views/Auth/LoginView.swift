@@ -7,6 +7,7 @@ struct LoginView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var showRegister = false
+    @State private var flowID = UUID()
     
     var onLoginSuccess: (() -> Void)? = nil
     
@@ -96,8 +97,9 @@ struct LoginView: View {
                     // Botão Principal de Login
                     Button {
                         Task {
+                            let requestFlow = flowID
                             await authVM.signIn(email: email, password: password)
-                            if authVM.isAuthenticated {
+                            if authVM.isAuthenticated, authVM.authenticationFlowID == requestFlow {
                                 onLoginSuccess?()
                                 dismiss()
                             }
@@ -136,6 +138,8 @@ struct LoginView: View {
                 .padding(24)
             }
             .background(SurflyTheme.background.ignoresSafeArea())
+            .onAppear { flowID = authVM.beginAuthenticationFlow() }
+            .onDisappear { authVM.endAuthenticationFlow(flowID) }
             .navigationDestination(isPresented: $showRegister) {
                 RegisterView(onRegisterSuccess: {
                     onLoginSuccess?()

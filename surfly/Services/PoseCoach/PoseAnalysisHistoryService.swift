@@ -13,6 +13,9 @@ final class PoseAnalysisHistoryService {
     }
 
     static func revision(for ownerID: String) -> Int { deletionRevision[ownerID, default: 0] }
+    static func invalidatePendingSaves(ownerID: String) {
+        deletionRevision[ownerID, default: 0] += 1
+    }
 
     func save(_ record: PoseAnalysisRecord, expectedRevision: Int) throws {
         guard !record.ownerID.isEmpty else { throw HistoryError.missingOwner }
@@ -26,7 +29,7 @@ final class PoseAnalysisHistoryService {
 
     func deleteAll(ownerID: String) throws {
         guard !ownerID.isEmpty else { throw HistoryError.missingOwner }
-        Self.deletionRevision[ownerID, default: 0] += 1
+        Self.invalidatePendingSaves(ownerID: ownerID)
         let descriptor = FetchDescriptor<PoseAnalysisRecord>(predicate: #Predicate { $0.ownerID == ownerID })
         for record in try context.fetch(descriptor) { context.delete(record) }
         try context.save()
