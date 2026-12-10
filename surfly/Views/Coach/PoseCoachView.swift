@@ -15,6 +15,8 @@ struct PoseCoachView: View {
     @State private var stage: Stage = .tutorial
     @State private var stance: SurfStance?
     @State private var selectedPhoto: PhotosPickerItem?
+    @State private var videoLoadRequestID = UUID()
+    @State private var preparationMessage = ""
     @State private var videoURL: URL?
     @State private var videoDuration: Double = 0
     @State private var player: AVPlayer?
@@ -53,7 +55,7 @@ struct PoseCoachView: View {
             Group {
                 switch stage {
                 case .tutorial: tutorialScreen
-                case .preparing: processingScreen(title: "Preparing your video", subtitle: "Checking the clip and preparing playback…")
+                case .preparing: processingScreen(title: "Video selected", subtitle: preparationMessage)
                 case .review: reviewScreen
                 case .analyzing: processingScreen(title: "Analysing your pop-up", subtitle: progressMessage)
                 case .results: resultsScreen
@@ -74,7 +76,8 @@ struct PoseCoachView: View {
                 PoseCameraPicker { picked in
                     showCamera = false
                     guard let picked else { return }
-                    Task { await loadVideo(picked, copyToAppStorage: true) }
+                    let requestID = beginVideoPreparation("Preparing your recording…")
+                    Task { await loadVideo(picked, copyToAppStorage: true, requestID: requestID) }
                 }.ignoresSafeArea()
             }
             .task {
@@ -82,15 +85,19 @@ struct PoseCoachView: View {
             }
             .task(id: selectedPhoto) {
                 guard let selectedPhoto else { return }
+                let requestID = beginVideoPreparation("Importing your video. Videos stored in iCloud may take a little longer…")
                 do {
                     guard let video = try await selectedPhoto.loadTransferable(type: PoseVideoTransfer.self) else {
                         throw PoseCoachError.invalidVideo
                     }
-                    await loadVideo(video.url, copyToAppStorage: false)
+                    await loadVideo(video.url, copyToAppStorage: false, requestID: requestID)
                 } catch {
-                    self.errorMessage = error.localizedDescription
+                    if videoLoadRequestID == requestID {
+                        stage = .tutorial
+                        if !Task.isCancelled { self.errorMessage = error.localizedDescription }
+                    }
                 }
-                self.selectedPhoto = nil
+                if videoLoadRequestID == requestID { self.selectedPhoto = nil }
             }
             .onChange(of: auth.surfStance) { _, value in
                 if stance == nil { stance = value }
@@ -527,20 +534,45 @@ struct PoseCoachView: View {
             Text(title).font(.title2.bold()).foregroundStyle(SurflyTheme.darkSlate)
             Text(subtitle).font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
                 .multilineTextAlignment(.center).padding(.horizontal, 34)
-            ProgressView(value: progress).tint(SurflyTheme.forecastTeal).padding(.horizontal, 40)
-            Text("\(Int(progress * 100))%").font(.caption.monospacedDigit()).foregroundStyle(SurflyTheme.mutedText)
+            if stage == .preparing {
+                ProgressView().tint(SurflyTheme.forecastTeal)
+                    .accessibilityLabel("Loading selected video")
+            } else {
+                ProgressView(value: progress).tint(SurflyTheme.forecastTeal).padding(.horizontal, 40)
+                Text("\(Int(progress * 100))%").font(.caption.monospacedDigit()).foregroundStyle(SurflyTheme.mutedText)
+            }
             Text("Your video stays on this iPhone. Only selected body points are sent for written feedback.")
                 .font(.caption).foregroundStyle(SurflyTheme.mutedText).multilineTextAlignment(.center).padding(.horizontal, 36)
             Spacer()
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private func loadVideo(_ incoming: URL, copyToAppStorage: Bool) async {
+    private func beginVideoPreparation(_ message: String) -> UUID {
+        let requestID = UUID()
+        videoLoadRequestID = requestID
+        preparationMessage = message
+        errorMessage = nil
+        stage = .preparing
+        return requestID
+    }
+
+    private func loadVideo(_ incoming: URL, copyToAppStorage: Bool, requestID: UUID) async {
         var candidateURL: URL?
         do {
             let selectedURL = copyToAppStorage ? try PoseVideoStore.copyIntoTemporaryDirectory(incoming) : incoming
             candidateURL = selectedURL
+            try Task.checkCancellation()
+            guard videoLoadRequestID == requestID else {
+                PoseVideoStore.remove(selectedURL)
+                return
+            }
+            preparationMessage = "Checking the clip and preparing playback…"
             let duration = try await PoseVideoStore.duration(of: selectedURL)
+            try Task.checkCancellation()
+            guard videoLoadRequestID == requestID else {
+                PoseVideoStore.remove(selectedURL)
+                return
+            }
             guard duration >= 0.25 else { throw PoseCoachError.invalidVideo }
             clearCurrentVideo(keeping: selectedURL)
             videoURL = selectedURL
@@ -552,11 +584,14 @@ struct PoseCoachView: View {
             stage = .preparing
             progress = 0
             await player?.seek(to: .zero)
+            try Task.checkCancellation()
+            guard videoLoadRequestID == requestID else { return }
             stage = .review
         } catch {
             if let candidateURL, videoURL != candidateURL { PoseVideoStore.remove(candidateURL) }
+            guard videoLoadRequestID == requestID else { return }
             stage = .tutorial
-            errorMessage = error.localizedDescription
+            if !Task.isCancelled { errorMessage = error.localizedDescription }
         }
     }
 
@@ -685,6 +720,8 @@ struct PoseCoachView: View {
     }
 
     private func resetForNewVideo() {
+        videoLoadRequestID = UUID()
+        selectedPhoto = nil
         clearCurrentVideo(keeping: nil)
         stage = .tutorial
         progress = 0
