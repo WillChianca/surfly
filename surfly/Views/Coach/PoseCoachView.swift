@@ -444,16 +444,28 @@ struct PoseCoachView: View {
                     }
                 }
 
-                SurflyCard {
-                    Label("Coach feedback", systemImage: "sparkles")
-                        .font(.headline).foregroundStyle(SurflyTheme.darkSlate)
-                    Text(coachNote ?? localFeedback)
-                        .font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
-                        .fixedSize(horizontal: false, vertical: true)
+                if let coachNote, !coachNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Coach feedback", systemImage: "sparkles")
+                            .font(.headline)
+                        Text(coachNote).font(.body).lineSpacing(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .foregroundStyle(SurflyTheme.darkSlate)
                 }
 
-                ForEach(analysis?.checks ?? []) { check in
-                    checkCard(check)
+                SurflyCard {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Movement assessments").font(.headline)
+                        Text(analysis?.score == nil
+                             ? "Only movements visible in your clip can be assessed."
+                             : "From your best assessed moment. The clip score above averages the usable movement.")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
+                    ForEach(analysis?.checks ?? []) { check in
+                        if check.id != analysis?.checks.first?.id { Divider() }
+                        checkRow(check)
+                    }
                 }
 
                 if let saveMessage {
@@ -486,20 +498,22 @@ struct PoseCoachView: View {
         }
     }
 
-    private func checkCard(_ check: PoseCheck) -> some View {
-        SurflyCard {
-            HStack(alignment: .top, spacing: 12) {
-                Circle().fill(color(for: check.status)).frame(width: 13, height: 13).padding(.top, 4)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text(check.title).font(.headline).foregroundStyle(SurflyTheme.darkSlate)
-                        Spacer()
-                        Text(statusTitle(check.status)).font(.caption.weight(.semibold)).foregroundStyle(color(for: check.status))
-                    }
-                    Text(check.detail).font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+    private func checkRow(_ check: PoseCheck) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Circle().fill(color(for: check.status)).frame(width: 8, height: 8).padding(.top, 6)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text(check.title).font(.subheadline.weight(.semibold)).foregroundStyle(SurflyTheme.darkSlate)
+                    Spacer()
+                    Text(statusTitle(check.status)).font(.caption.weight(.medium)).foregroundStyle(SurflyTheme.darkSlate)
                 }
+                Text(check.detail).font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .combine)
     }
 
     private func processingScreen(title: String, subtitle: String) -> some View {

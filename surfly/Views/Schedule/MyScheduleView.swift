@@ -159,26 +159,35 @@ struct MyScheduleView: View {
 
 struct LessonSummaryCard: View {
     let lesson: SurfLesson
+    var showsDisclosure = true
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 4) {
                 Text(lesson.timeZoneVerifiedAt == nil ? "—" : ForecastClock.text(lesson.start, format: "d", timeZone: lesson.beach.timeZone)).font(.largeTitle.weight(.bold))
                 Text(lesson.timeZoneVerifiedAt == nil ? "LOCAL" : ForecastClock.text(lesson.start, format: "MMM", timeZone: lesson.beach.timeZone).uppercased()).font(.caption.weight(.bold))
-            }.frame(width: 58).padding(.vertical, 8).background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
-            VStack(alignment: .leading, spacing: 9) {
-                Text(lesson.status == "cancelled" ? "CANCELLED" : lesson.isCompleted ? "COMPLETED" : lesson.start <= Date() ? "SESSION TO LOG" : "PLANNED LESSON").font(.caption2.weight(.bold))
-                Text(lesson.title).font(.headline)
-                Label(lesson.timeZoneVerifiedAt == nil ? "Checking lesson time…" : lesson.timeLabel, systemImage: "clock").font(.caption)
-                Label(lesson.beachName, systemImage: "mappin.and.ellipse").font(.caption)
-                Text(lesson.timeZoneVerifiedAt == nil ? "Verifying beach local time…" : BeachTimeZoneService.label(lesson.beach.timeZone, at: lesson.start)).font(.caption2).opacity(0.85)
-                if lesson.timeZoneNotice != nil { Text("Local time corrected · review lesson").font(.caption2.weight(.semibold)) }
+            }.frame(width: 58).padding(.vertical, 8)
+                .foregroundStyle(SurflyTheme.deepTeal)
+                .background(SurflyTheme.softMint, in: RoundedRectangle(cornerRadius: 14))
+            VStack(alignment: .leading, spacing: 6) {
+                Text(lesson.status == "cancelled" ? "Cancelled" : lesson.isCompleted ? "Completed" : lesson.start <= Date() ? "Session to log" : "Planned lesson")
+                    .font(.caption.weight(.semibold)).foregroundStyle(SurflyTheme.deepTeal)
+                Text(lesson.timeZoneVerifiedAt == nil ? "Checking lesson time…" : lesson.timeLabel)
+                    .font(.title3.weight(.semibold)).monospacedDigit()
+                Text(lesson.beachName).font(.subheadline.weight(.medium))
+                Text(lesson.title).font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+                Text(lesson.timeZoneVerifiedAt == nil ? "Verifying beach local time…" : BeachTimeZoneService.label(lesson.beach.timeZone, at: lesson.start))
+                    .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                if lesson.timeZoneNotice != nil { Text("Local time corrected · review lesson").font(.caption.weight(.semibold)) }
                 Text(lesson.calendarSyncMessage != nil ? "Calendar needs attention" : lesson.calendarExported ? "Synced to Calendar" : "Saved on this device")
-                    .font(.caption2).opacity(0.85)
+                    .font(.caption).foregroundStyle(SurflyTheme.mutedText)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.caption)
-        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(.white)
-            .background(SurflyTheme.deepTeal, in: RoundedRectangle(cornerRadius: 22))
+            if showsDisclosure {
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    .foregroundStyle(SurflyTheme.mutedText).accessibilityHidden(true)
+            }
+        }.padding(18).frame(maxWidth: .infinity, alignment: .leading).foregroundStyle(SurflyTheme.darkSlate)
+            .background(.white, in: RoundedRectangle(cornerRadius: 22))
     }
 }
 

@@ -55,15 +55,14 @@ struct AnalyticsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     SurflyPageHeader(eyebrow: "Your progress", title: "My Surf Journey")
-                    Text("Quick Stats").font(.title3.weight(.bold))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
-                        stat("Total Classes", value: "\(summary.totalClasses)", unit: "completed", icon: "graduationcap", color: SurflyTheme.softMint)
-                        stat("Time in Water", value: String(format: "%.1f", Double(summary.waterMinutes) / 60), unit: "hours logged", icon: "stopwatch", color: SurflyTheme.softMint)
-                        stat("Current Streak", value: "\(summary.currentStreak)", unit: "weeks", icon: "flame", color: SurflyTheme.warmSand)
+                        stat("Total Classes", value: summary.totalClasses.formatted(), unit: "completed", icon: "graduationcap")
+                        stat("Time in Water", value: (Double(summary.waterMinutes) / 60).formatted(.number.precision(.fractionLength(1))), unit: summary.waterMinutes == 60 ? "hour logged" : "hours logged", icon: "stopwatch")
+                        stat("Current Streak", value: summary.currentStreak.formatted(), unit: summary.currentStreak == 1 ? "week" : "weeks", icon: "flame")
                     }
                     Text("All-time totals from sessions you confirmed. A streak counts consecutive Monday–Sunday weeks; it stays active until the end of the following week.")
                         .font(.caption2).foregroundStyle(SurflyTheme.mutedText)
-                    SurflyCard {
+                    VStack(alignment: .leading, spacing: 12) {
                         Text("Time in Water").font(.headline)
                         Text("Your last eight weeks · hours logged").font(.caption).foregroundStyle(SurflyTheme.mutedText)
                         if completed.isEmpty {
@@ -119,7 +118,7 @@ struct AnalyticsView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("MOST SURFED SPOT").font(.caption2.weight(.bold)).foregroundStyle(SurflyTheme.mutedText)
                                     Text(name).font(.headline)
-                                    Text("\(summary.mostVisitedCount) completed sessions").font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                                    Text("\(summary.mostVisitedCount.formatted()) completed \(summary.mostVisitedCount == 1 ? "session" : "sessions")").font(.caption).foregroundStyle(SurflyTheme.mutedText)
                                 }
                             }
                         }
@@ -142,7 +141,7 @@ struct AnalyticsView: View {
                 HStack(spacing: 0) {
                     poseMetric("Latest", value: poseAnalyses.first?.estimatedScore.map { "\($0)%" } ?? "Unscored")
                     poseMetric(hasMixedScoringMethods ? "Best¹" : "Best", value: bestPoseScore.map { "\($0)%" } ?? "—")
-                    poseMetric("Analyses", value: "\(poseAnalyses.count)")
+                    poseMetric("Analyses", value: poseAnalyses.count.formatted())
                 }
                 if hasMixedScoringMethods {
                     Text("¹ Best and chart use one scoring method. Older results stay in your history with their original scores.")
@@ -163,6 +162,12 @@ struct AnalyticsView: View {
                             .foregroundStyle(SurflyTheme.forecastTeal)
                     }
                     .chartYScale(domain: 0...100)
+                    .chartXAxis {
+                        AxisMarks(values: .automatic(desiredCount: 3)) {
+                            AxisGridLine()
+                            AxisValueLabel(format: .dateTime.day().month(.abbreviated))
+                        }
+                    }
                     .chartYAxisLabel("Estimated score (%)")
                     .frame(height: 170)
                     .accessibilityLabel("Estimated score progression for comparable surf pop-up analyses")
@@ -198,14 +203,13 @@ struct AnalyticsView: View {
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func stat(_ title: String, value: String, unit: String, icon: String, color: Color) -> some View {
+    private func stat(_ title: String, value: String, unit: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: icon).foregroundStyle(SurflyTheme.forecastTeal)
             Text(title).font(.caption2).foregroundStyle(SurflyTheme.mutedText)
             Text(value).font(.title2.weight(.bold)).monospacedDigit()
             Text(unit).font(.caption2).foregroundStyle(SurflyTheme.mutedText)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
-            .background(color, in: RoundedRectangle(cornerRadius: 18))
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
     }
 }
 
@@ -238,14 +242,15 @@ private struct PoseAnalysisDetailView: View {
                             .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                     }
                 }
-                Text(record.coachingFeedback).font(.body)
+                Text(record.coachingFeedback).font(.body).lineSpacing(3)
                 Text("Movement assessments").font(.headline)
                 ForEach(record.checks) { check in
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
                             Text(check.title).font(.subheadline.weight(.semibold))
                             Spacer()
-                            Text(check.status.rawValue.capitalized).font(.caption.weight(.semibold))
+                            Text(check.status == .poor ? "Review" : check.status == .unavailable ? "Not assessed" : check.status.rawValue.capitalized)
+                                .font(.caption.weight(.medium))
                         }
                         Text(check.detail).font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
                     }
@@ -256,6 +261,7 @@ private struct PoseAnalysisDetailView: View {
             }
             .padding(20).frame(maxWidth: 680).frame(maxWidth: .infinity, alignment: .leading)
         }
+        .withTabBarClearance()
         .background(SurflyTheme.background).foregroundStyle(SurflyTheme.darkSlate)
         .navigationTitle("Analysis details").navigationBarTitleDisplayMode(.inline)
     }

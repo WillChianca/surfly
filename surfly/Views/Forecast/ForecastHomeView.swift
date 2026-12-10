@@ -248,7 +248,7 @@ struct ForecastHomeView: View {
                             .foregroundStyle(SurflyTheme.forecastTeal).accessibilityHidden(true)
                     }
                     Text(model.advice?.isAI == true ? "Gemini · based on this forecast" : "For your beginner surf session")
-                        .font(.subheadline).foregroundStyle(.secondary)
+                        .font(.caption).foregroundStyle(SurflyTheme.mutedText)
                 }
                 Spacer(minLength: 0)
                 if model.isAdvising {
@@ -383,7 +383,9 @@ private struct ForecastSourcesView: View {
                     Text("Gemini via Firebase AI Logic selects only validated time windows and equipment IDs. Forecast measurements and the beach name are sent to Google. Your device location, email and calendar notes are not included in the prompt.")
                     Text("If AI is unavailable, the app clearly labels its local forecast-based suggestion. Wetsuit thickness is a recommendation, not an observed measurement. Board size is left to your instructor.")
                 }
-            }.font(.subheadline)
+            }
+                .font(.subheadline).lineSpacing(4)
+                .listRowSpacing(8)
                 .navigationTitle("Data & methodology")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

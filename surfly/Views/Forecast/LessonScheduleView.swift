@@ -61,7 +61,7 @@ struct LessonScheduleView: View {
                         Text(zoneError).font(.caption).foregroundStyle(SurflyTheme.accentCoralText)
                         Button("Retry local time") { Task { await resolveTimeZone() } }
                     }
-                    VStack(alignment: .leading, spacing: 14) {
+                    SurflyCard {
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("BEACH LOCATION").font(.caption2).foregroundStyle(SurflyTheme.mutedText)
@@ -70,37 +70,33 @@ struct LessonScheduleView: View {
                         } icon: { Image(systemName: "mappin.and.ellipse").foregroundStyle(SurflyTheme.forecastTeal) }
                         Divider()
                         TextField("Instructor or school (optional)", text: $instructor)
-                    }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 16))
-                    VStack(alignment: .leading) {
-                        Text("Notes").font(.caption.weight(.semibold))
+                        Divider()
+                        Text("Notes").font(.subheadline.weight(.semibold))
                         TextField("Anything to remember for your lesson?", text: $notes, axis: .vertical).lineLimit(3...5)
-                    }.padding(16).background(.white, in: RoundedRectangle(cornerRadius: 16))
-                    Toggle(isOn: $includeGear) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("Sync Gear Checklist to Calendar Alert").font(.subheadline.weight(.semibold))
-                            Text("Attach the matching forecast and gear suggestions to your event notes.")
-                                .font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                        }
                     }
-                    if let forecastError { Text(forecastError).font(.caption).foregroundStyle(SurflyTheme.mutedText) }
-                    Toggle("Add to Apple Calendar", isOn: $syncCalendar)
-                    Text("Your lesson is saved in My Schedule even if Calendar is unavailable.").font(.caption).foregroundStyle(SurflyTheme.mutedText)
-                    Picker("Reminder", selection: $alarmMinutes) {
-                        Text("None").tag(-1)
-                        Text("At start").tag(0)
-                        Text("30 minutes before").tag(30)
-                        Text("1 hour before").tag(60)
-                        Text("1 day before").tag(1440)
-                    }.font(.subheadline)
-                    HStack(spacing: 12) {
-                        Image(systemName: "calendar").foregroundStyle(SurflyTheme.forecastTeal)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Apple Calendar").font(.subheadline.weight(.semibold))
-                            Text(syncCalendar ? "Your default calendar · permission requested on save" : "Calendar export is off · saved in My Schedule")
-                                .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Calendar and equipment").font(.headline)
+                        Toggle(isOn: $includeGear) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Include forecast and gear").font(.subheadline.weight(.medium))
+                                Text("Attach the matching forecast and gear suggestions to your event notes.")
+                                    .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                            }
                         }
-                    }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(SurflyTheme.warmSand, in: RoundedRectangle(cornerRadius: 14))
+                        if let forecastError { Text(forecastError).font(.caption).foregroundStyle(SurflyTheme.mutedText) }
+                        Toggle("Add to Apple Calendar", isOn: $syncCalendar)
+                        Picker("Reminder", selection: $alarmMinutes) {
+                            Text("None").tag(-1)
+                            Text("At start").tag(0)
+                            Text("30 minutes before").tag(30)
+                            Text("1 hour before").tag(60)
+                            Text("1 day before").tag(1440)
+                        }.font(.subheadline)
+                        Text(syncCalendar
+                             ? "Uses your default calendar and requests permission when you save. Your lesson stays in My Schedule if Calendar is unavailable."
+                             : "Calendar export is off. Your lesson is saved in My Schedule.")
+                            .font(.caption).foregroundStyle(SurflyTheme.mutedText)
+                    }
                     if let error { Text(error).font(.caption).foregroundStyle(SurflyTheme.accentCoralText) }
                     Button {
                         Task { await save() }

@@ -21,7 +21,7 @@ struct LessonDetailView: View {
         ScrollView {
             if auth.userID == lesson.ownerID {
                 VStack(alignment: .leading, spacing: 20) {
-                    LessonSummaryCard(lesson: lesson)
+                    LessonSummaryCard(lesson: lesson, showsDisclosure: false)
                     if let notice = lesson.timeZoneNotice {
                         SurflyCard(color: SurflyTheme.warmSand) {
                             Text(notice).font(.subheadline)
@@ -72,13 +72,19 @@ struct LessonDetailView: View {
                     if let summary = lesson.forecastSummary {
                         DisclosureGroup("Saved forecast") { Text(summary).font(.caption).textSelection(.enabled) }
                     }
-                    if !lesson.notes.isEmpty { SurflyCard { Text("Notes").font(.headline); Text(lesson.notes) } }
+                    if !lesson.notes.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Notes").font(.headline)
+                            Text(lesson.notes).font(.body).lineSpacing(3).textSelection(.enabled)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Button {
                         let item = MKMapItem(placemark: MKPlacemark(coordinate: lesson.beach.coordinate))
                         item.name = lesson.beachName
                         item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeDriving])
                     } label: { Label("Directions in Apple Maps", systemImage: "arrow.triangle.turn.up.right.diamond") }
-                    SurflyCard(color: SurflyTheme.warmSand) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Divider()
                         Label("Apple Calendar", systemImage: "calendar").font(.headline)
                         Text(lesson.calendarSyncMessage ?? (lesson.calendarExported ? "This lesson is linked to Calendar." : "This lesson is saved on this device."))
                             .font(.caption).foregroundStyle(SurflyTheme.mutedText)

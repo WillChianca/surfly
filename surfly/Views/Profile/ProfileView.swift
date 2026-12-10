@@ -33,27 +33,26 @@ struct ProfileView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
-                    VStack(spacing: 12) {
-                        Button { if auth.isAuthenticated { showEditor = true } else { showLogin = true } } label: {
-                            ProfileAvatar(data: auth.photoData, initials: auth.isAuthenticated ? auth.userInitials : "S", size: 96)
-                                .overlay(alignment: .bottomTrailing) {
-                                    Image(systemName: "camera.fill").font(.caption).foregroundStyle(.white)
-                                        .padding(10).background(SurflyTheme.forecastTeal, in: Circle())
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .top, spacing: 16) {
+                            ProfileAvatar(data: auth.photoData, initials: auth.isAuthenticated ? auth.userInitials : "S", size: 80)
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(auth.isAuthenticated ? auth.currentUserName : "Your place by the ocean")
+                                    .font(.title2.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                                if let email = auth.currentUserEmail {
+                                    Text(email).font(.subheadline).foregroundStyle(SurflyTheme.mutedText)
+                                        .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 }
-                        }.accessibilityLabel("Change profile photo").disabled(auth.isAuthenticated && !auth.profileReady)
-                        Text(auth.isAuthenticated ? auth.currentUserName : "Your place by the ocean")
-                            .font(.title2.weight(.bold)).multilineTextAlignment(.center)
-                        if let email = auth.currentUserEmail {
-                            Text(email).font(.subheadline).foregroundStyle(SurflyTheme.mutedText).textSelection(.enabled)
-                        }
-                        if let type = auth.accountType {
-                            Label(type.profileTitle, systemImage: type.symbol).font(.caption.weight(.semibold))
-                                .padding(.horizontal, 14).padding(.vertical, 7).background(.white, in: Capsule())
+                                if let type = auth.accountType {
+                                    Text(type.profileTitle).font(.caption.weight(.medium)).foregroundStyle(SurflyTheme.deepTeal)
+                                }
+                            }
                         }
                         Button(auth.isAuthenticated ? "Edit profile" : "Sign in or create an account") {
                             if auth.isAuthenticated { showEditor = true } else { showLogin = true }
-                        }.font(.subheadline.weight(.semibold)).buttonStyle(.bordered).disabled(auth.isAuthenticated && !auth.profileReady)
-                    }.frame(maxWidth: .infinity).padding(24)
+                        }.font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44).disabled(auth.isAuthenticated && !auth.profileReady)
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
                         .background(LinearGradient(colors: [SurflyTheme.softMint, SurflyTheme.background], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 28))
 
                     if auth.profileLoading { ProgressView("Loading your profile…") }
@@ -269,6 +268,7 @@ private struct ProfileDataView: View {
                 Link("Open-Meteo data sources", destination: URL(string: "https://open-meteo.com/en/docs/marine-weather-api")!)
             }
         }
+        .font(.subheadline).lineSpacing(4).listRowSpacing(8)
         .confirmationDialog("Delete your AI Coach history from this device?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             Button("Delete Coach history", role: .destructive) { deleteCoachHistory() }
             Button("Cancel", role: .cancel) { }
